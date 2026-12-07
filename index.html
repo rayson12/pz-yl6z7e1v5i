@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#313131">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
@@ -25,6 +25,7 @@
 --line:light-dark(#E2E4E8,#2C2F33);--soft:light-dark(#F1F4EC,#22261D);--g:#9AC33F;--gt:light-dark(#4F7210,#B5D873);--neg:light-dark(#9A3412,#F5A97A);--an:#313131}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}button,a,input,select,textarea{touch-action:manipulation}.lock,.kpad,.kpad button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--g);outline-offset:2px}
@@ -100,6 +101,10 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 @media(prefers-reduced-motion:reduce){.shake{animation:none}}
 @media(max-width:600px){.wrap .btn.pri#bMail,.wrap #bWeekPdf,.wrap #bPdf,.wrap #bCsv{flex:1 1 100%}}
+.erow{display:flex;align-items:center;gap:6px}.erow .ent{flex:1}
+.del{flex:none;min-width:44px;height:44px;border-radius:10px;border:1px solid transparent;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px}
+.del:hover{color:var(--neg);border-color:var(--line)}
+.del.armed{color:#fff;background:#B4361B;padding:0 12px}
 </style>
 </head>
 <body>
@@ -167,7 +172,7 @@ const fmtDay=s=>parse(s).toLocaleDateString('de-CH',{weekday:'short',day:'2-digi
 const TYPEN={arbeit:'Arbeit',ferien:'Ferien',krank:'Krank',feiertag:'Feiertag',komp:'Kompensation'};
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000);}
 
-const DEF={startSaldo:0,laufend:null,name:''};
+const DEF={startSaldo:0,laufend:null,name:'Ray',projekt:'Stets'};
 const S={set:{...DEF},ent:[],mode:'laden',wOff:0,mOff:0};
 let sRef=null,eCol=null,dl=null;
 
@@ -227,8 +232,8 @@ function render(){
   $('#mTitle').textContent=md.toLocaleDateString('de-CH',{month:'long',year:'numeric'})+' · '+hm(es.reduce((a,e)=>a+dur(e),0))+' h';
   const ds=[...new Set(es.map(e=>e.datum))].sort().reverse();
   $('#list').innerHTML=ds.length?ds.map(d=>'<div class="day"><div class="dayh"><b style="flex:1">'+esc(fmtDay(d))+'</b><b class="num pos">'+hm(es.filter(e=>e.datum===d).reduce((a,e)=>a+dur(e),0))+' h</b></div>'+
-    es.filter(e=>e.datum===d).sort((a,b)=>String(a.von).localeCompare(b.von)).map(e=>'<button class="ent" data-edit="'+esc(e.id)+'">'+
-      '<span style="font-variant-numeric:tabular-nums;font-weight:600">'+esc(e.von)+'–'+esc(e.bis)+'</span><span style="flex:1" class="sub">'+(+e.pause?'Pause '+esc(e.pause)+' min':'')+'</span><span class="num">'+hm(dur(e))+'</span></button>'+(e.notiz?'<div style="padding:0 10px 8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">'+esc(e.notiz)+'</div>':'')).join('')+'</div>').join('')
+    es.filter(e=>e.datum===d).sort((a,b)=>String(a.von).localeCompare(b.von)).map(e=>'<div class="erow"><button class="ent" data-edit="'+esc(e.id)+'">'+
+      '<span style="font-variant-numeric:tabular-nums;font-weight:600">'+esc(e.von)+'–'+esc(e.bis)+'</span><span style="flex:1" class="sub">'+(+e.pause?'Pause '+esc(e.pause)+' min':'')+'</span><span class="num">'+hm(dur(e))+'</span></button><button class="del" data-delq="'+esc(e.id)+'" aria-label="Buchung löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>'+(e.notiz?'<div style="padding:0 10px 8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">'+esc(e.notiz)+'</div>':'')).join('')+'</div>').join('')
     :'<div class="empty">Keine Einträge in diesem Monat. Starte die Uhr oder trage Zeiten mit „+ Eintrag“ nach.</div>';
 }
 
@@ -257,13 +262,13 @@ function entForm(e,afterStop){
 function setForm(){
   const s=S.set;
   open('Einstellungen',
-   F('name','Dein Name (für PDF und E-Mail)',s.name||'','text','autocomplete="name"')+
+   '<div class="two">'+F('name','Dein Name (für PDF und E-Mail)',s.name||'Ray','text','autocomplete="name"')+F('projekt','Projekt',s.projekt??'Stets','text')+'</div>'+
    '<div class="two">'+F('mail','Wochenbericht an (E-Mail)',s.mail||'','email','placeholder="name@firma.ch" autocomplete="off"')+F('mailName','Anrede',s.mailName||'Laurence','text')+'</div>'+
    F('startSaldo','Übertrag: bisherige Überstunden (h:mm, optional)',s.startSaldo?hm(s.startSaldo):'','text','inputmode="decimal" placeholder="z. B. 12:30"')+
    '<div class="note">Jede erfasste Arbeitszeit zählt als Überstunden. Es gibt keine Sollzeit.</div>'+
    '<div class="fld">Datensicherung<div class="note" style="color:var(--mut)">Die Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="bBackup">Sicherung speichern</button><button type="button" class="btn" id="bRestore">Sicherung laden</button></div></div>'+
    '<div class="fld">Sicherheit<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="bPinChange">PIN ändern</button><button type="button" class="btn" id="bLockNow">Jetzt sperren</button></div><div class="note" style="color:var(--mut)">Die App sperrt sich beim Öffnen und nach einer Minute im Hintergrund.</div></div>',
-   async d=>{await saveSet({name:d.name||'',mail:d.mail||'',mailName:d.mailName||'',startSaldo:parseDur(d.startSaldo)});toast('Einstellungen gespeichert');});
+   async d=>{await saveSet({name:d.name||'',projekt:d.projekt||'',mail:d.mail||'',mailName:d.mailName||'',startSaldo:parseDur(d.startSaldo)});toast('Einstellungen gespeichert');});
 }
 function startForm(){
   const l=S.set.laufend;
@@ -279,7 +284,7 @@ const CW={' ':278,'.':278,',':278,':':278,'-':333,'+':584,'–':556,'/':278,'(':
 const tw=(t,size,bold)=>Array.from(String(t)).reduce((a,c)=>a+(/[0-9]/.test(c)?556:CW[c]??(/[A-ZÄÖÜ]/.test(c)?667:/[a-zäöüß]/.test(c)?520:556)),0)*size/1000*(bold?1.05:1);
 const wrap=(t,w,size)=>{if(!t)return[];const out=[];let cur='';for(const word of t.split(' ')){const nx=cur?cur+' '+word:word;if(tw(nx,size)<=w)cur=nx;else{if(cur)out.push(cur);cur=tw(word,size)<=w?word:fit(word,w,size);}}if(cur)out.push(cur);return out;};
 const fit=(t,w,size,bold)=>{t=String(t);if(tw(t,size,bold)<=w)return t;while(t.length&&tw(t+'…',size,bold)>w)t=t.slice(0,-1);return t+'…';};
-function buildPdf(a0,b0,label,name){
+function buildPdf(a0,b0,label,name,projekt){
   const W=595,H=842,L=40,R=555,pages=[];let c='';
   const hex=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
   const rect=(x,y,w,h,f)=>{c+=hex(f)+' rg '+x.toFixed(1)+' '+(H-y-h).toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1)+' re f\n';};
@@ -296,8 +301,9 @@ function buildPdf(a0,b0,label,name){
     if(first)txt(L,60,'Projektzeit Stets · MECANOR SA',{size:9,color:'#C9C9C9'});};
   const tHead=y=>{rect(L,y,R-L,20,'#F1F4EC');[['Datum',X.d],['Von – Bis',X.z],['Pause',X.p,1],['Stunden',X.h,1],['Was gemacht',X.n]].forEach(([l,x,r])=>txt(x,y+13.5,l,{size:8,bold:1,color:'#4A5058',align:r?'r':''}));return y+20;};
   header(true);let y=104;
-  txt(L,y,'Name',{size:8,color:'#5A6068'});txt(L,y+14,name||'–',{size:11,bold:1,max:200});
-  txt(300,y,'Zeitraum',{size:8,color:'#5A6068'});txt(300,y+14,dmy(a0)+' – '+dmy(last),{size:11,bold:1});
+  txt(L,y,'Name',{size:8,color:'#5A6068'});txt(L,y+14,name||'–',{size:11,bold:1,max:160});
+  txt(210,y,'Projekt',{size:8,color:'#5A6068'});txt(210,y+14,projekt||'–',{size:11,bold:1,max:170});
+  txt(395,y,'Zeitraum',{size:8,color:'#5A6068'});txt(395,y+14,dmy(a0)+' – '+dmy(last),{size:11,bold:1});
   y=140;const bw=(R-L-20)/3;
   [['Überstunden '+label,hm(sumM)+' h'],['Tage mit Überstunden',String(nDays)],['Total per '+dmy(last<today()?last:today()),hm(tot)+' h']].forEach((k,i)=>{
     const x=L+i*(bw+10);rect(x,y,bw,52,i===2?'#313131':'#F4F5F6');
@@ -341,11 +347,11 @@ function pdfForm(){
   for(let i=-12;i<=1;i++){const x=new Date(d.getFullYear(),d.getMonth()+i,1);ms.push([iso(x).slice(0,7),x.toLocaleDateString('de-CH',{month:'long',year:'numeric'})]);}
   const cur=iso(d).slice(0,7);
   open('PDF exportieren','<label class="fld">Monat<select name="monat">'+ms.reverse().map(([v,l])=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'+
-   F('name','Dein Name auf dem Nachweis',S.set.name||'','text','placeholder="Vorname Nachname" autocomplete="name"')+
+   '<div class="two">'+F('name','Name',S.set.name||'Ray','text','autocomplete="name"')+F('projekt','Projekt',S.set.projekt??'Stets','text')+'</div>'+
    '<div class="note">Das PDF listet alle Überstunden des Monats mit Zeiten, Pausen und Notizen, dazu Monatstotal, Gesamttotal und Felder für Unterschriften.</div>',
    async v=>{
-     if((v.name||'')!==(S.set.name||''))saveSet({name:v.name||''});
-     let bytes;try{bytes=buildPdf(v.monat+'-01',lastDay(v.monat),parse(v.monat+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'}),v.name);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
+     if((v.name||'')!==(S.set.name||'')||(v.projekt||'')!==(S.set.projekt||''))saveSet({name:v.name||'',projekt:v.projekt||''});
+     let bytes;try{bytes=buildPdf(v.monat+'-01',lastDay(v.monat),parse(v.monat+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'}),v.name,v.projekt);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
      const fn='Ueberstunden_'+v.monat+(v.name?'_'+v.name.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g,'_'):'')+'.pdf';
      await saveFile(fn,bytes,'application/pdf');
    },null,'PDF erstellen');
@@ -363,8 +369,8 @@ function weekMail(){
   const es=S.ent.filter(e=>e.datum>=a&&e.datum<=b&&(!e.typ||e.typ==='arbeit')).sort((x,y)=>(x.datum+x.von).localeCompare(y.datum+y.von));
   const sum=es.reduce((x,e)=>x+dur(e),0);
   const lines=es.map(e=>parse(e.datum).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'})+': '+e.von+'–'+e.bis+(+e.pause?' (Pause '+e.pause+' min)':'')+' = '+hm(dur(e))+' h'+(e.notiz?' – '+e.notiz:''));
-  const subj='Überstunden KW '+k+' ('+dm(a)+'–'+dmy(b)+')'+(S.set.name?' – '+S.set.name:'');
-  const body='Hallo '+(S.set.mailName||'Laurence')+',\n\nhier meine Überstunden der KW '+k+':\n\n'+(lines.length?lines.join('\n'):'Diese Woche keine Überstunden.')+'\n\nTotal KW '+k+': '+hm(sum)+' h\nÜberstunden total: '+hm(total())+' h\n\nLiebe Grüsse\n'+(S.set.name||'');
+  const subj=(S.set.projekt?'Projekt '+S.set.projekt+': ':'')+'Überstunden KW '+k+' ('+dm(a)+'–'+dmy(b)+')'+(S.set.name?' – '+S.set.name:'');
+  const body='Hallo '+(S.set.mailName||'Laurence')+',\n\nhier meine Überstunden der KW '+k+(S.set.projekt?' im Projekt '+S.set.projekt:'')+':\n\n'+(lines.length?lines.join('\n'):'Diese Woche keine Überstunden.')+'\n\nTotal KW '+k+': '+hm(sum)+' h\nÜberstunden total: '+hm(total())+' h\n\nLiebe Grüsse\n'+(S.set.name||'');
   return {subj,body,to:S.set.mail||''};
 }
 /* ---------- Aktionen ---------- */
@@ -388,6 +394,9 @@ document.addEventListener('click',async e=>{
   if(b.id==='bStartEdit')return startForm();
   if(b.id==='bAdd')return entForm();
   if(b.id==='bSet')return setForm();
+  if(b.dataset.delq){
+    if(!b.classList.contains('armed')){document.querySelectorAll('.del.armed').forEach(x=>{x.classList.remove('armed');x.textContent='';});b.classList.add('armed');b.textContent='Löschen?';clearTimeout(b._t);b._t=setTimeout(()=>render(),4000);return;}
+    await delEnt(b.dataset.delq);toast('Buchung gelöscht');return;}
   if(b.dataset.edit)return entForm(S.ent.find(x=>x.id===b.dataset.edit));
   if(b.dataset.w!==undefined){S.wOff=b.dataset.w==='0'?0:S.wOff+(+b.dataset.w);render();return;}
   if(b.dataset.m!==undefined){S.mOff+=+b.dataset.m;render();return;}
@@ -396,7 +405,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='bPdf')return pdfForm();
   if(b.id==='bMail'){const m=weekMail();if(!m.to){toast('Bitte zuerst in den Einstellungen die E-Mail-Adresse eintragen.');return setForm();}
     location.href='mailto:'+encodeURIComponent(m.to)+'?subject='+encodeURIComponent(m.subj)+'&body='+encodeURIComponent(m.body);return;}
-  if(b.id==='bWeekPdf'){const [a,z]=weekRange();const bytes=buildPdf(a,z,'KW '+kw(a),S.set.name);return saveFile('Ueberstunden_KW'+kw(a)+'_'+a.slice(0,4)+'.pdf',bytes,'application/pdf');}
+  if(b.id==='bWeekPdf'){const [a,z]=weekRange();const bytes=buildPdf(a,z,'KW '+kw(a),S.set.name,S.set.projekt);return saveFile('Ueberstunden_KW'+kw(a)+'_'+a.slice(0,4)+'.pdf',bytes,'application/pdf');}
   if(b.id==='bBackup'){return saveFile('Projektzeit-Sicherung_'+today()+'.json',JSON.stringify({set:{...S.set},ent:S.ent},null,1),'application/json');}
   if(b.id==='bRestore'){$('#fRestore').click();return;}
   if(b.id==='bPinChange'){close();return lockShow('verify');}
@@ -427,7 +436,7 @@ const putPin=r=>{try{localStorage.setItem(PK,JSON.stringify(r));}catch(e){}};
 async function pinHash(p,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+p+':projektzeit'));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');}
 const L={mode:'unlock',buf:'',first:'',hiddenAt:0};
 function lockShow(mode){L.mode=mode;L.buf='';L.first='';$('#lock').hidden=false;const w=document.querySelector('.wrap');w.setAttribute('aria-hidden','true');w.style.visibility='hidden';lockPaint('');}
-function lockHide(){$('#lock').hidden=true;const w=document.querySelector('.wrap');w.removeAttribute('aria-hidden');w.style.visibility='';render();}
+function lockHide(){scrollTo(0,0);$('#lock').hidden=true;const w=document.querySelector('.wrap');w.removeAttribute('aria-hidden');w.style.visibility='';render();}
 function lockPaint(msg){
   $('#lockT').textContent={unlock:'PIN eingeben',verify:'Aktuellen PIN eingeben',set1:'Neuen PIN wählen',set2:'PIN wiederholen'}[L.mode];
   $('#lockMsg').textContent=msg||(L.mode==='set1'?'4 Ziffern. Schützt deine Daten auf diesem Gerät.':'');
