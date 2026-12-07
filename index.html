@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#313131">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Projektzeit">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Projektzeit Stets</title>
+<style>
+/* VOICE: ruhig und klar, ein persönliches Werkzeug für jeden Tag
+   IDEA: Stempelkarte – Kommen und Gehen, darunter der Saldo wie auf dem Lohnzettel
+   PICTURE: die grosse Uhr mit Start/Stopp und der Saldo daneben
+   COLOUR and TYPE: Anthrazit #313131, Mecanor-Grün #9AC33F, Inter
+   LAYOUT: Uhr und Saldo oben, Woche als Balken, darunter die Einträge nach Tagen */
+:root{color-scheme:light dark;--bg:light-dark(#F4F5F6,#131415);--card:light-dark(#FFFFFF,#1C1E20);--ink:light-dark(#17191C,#ECEDEE);--mut:light-dark(#5A6068,#A3A9B1);
+--line:light-dark(#E2E4E8,#2C2F33);--soft:light-dark(#F1F4EC,#22261D);--g:#9AC33F;--gt:light-dark(#4F7210,#B5D873);--neg:light-dark(#9A3412,#F5A97A);--an:#313131}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(60px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header h1{margin:0;font-size:26px;letter-spacing:-.02em;line-height:1.1}
+.sub{color:var(--mut);font-size:14px}
+.hero{display:grid;gap:14px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+@media(max-width:720px){.hero{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.pad{padding:18px}
+.timer{background:var(--an);color:#fff;border:0;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.timer .lbl{color:#C9C9C9;font-size:14px;display:flex;align-items:center;gap:8px}
+.clock{font-size:clamp(52px,11vw,84px);font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.dot{width:10px;height:10px;border-radius:50%;background:#777;display:inline-block}
+.run .dot{background:var(--g);box-shadow:0 0 0 0 rgb(154 195 63 / .7);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgb(154 195 63 / 0)}100%{box-shadow:0 0 0 0 rgb(154 195 63 / 0)}}
+@media(prefers-reduced-motion:reduce){.run .dot{animation:none}}
+.big{border:0;border-radius:12px;min-height:60px;font-size:19px;font-weight:700;padding:0 24px;display:flex;align-items:center;justify-content:center;gap:10px}
+.go{background:var(--g);color:#1F2A0C}.go:hover{background:#8BB431}
+.stop{background:#fff;color:#17191C}.stop:hover{background:#E9E9E9}
+.lnk{border:0;background:none;color:var(--gt);font-weight:600;padding:6px 0;min-height:40px}
+.timer .lnk{color:#C6E08A}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:500;min-height:44px}
+.btn:hover{border-color:var(--mut)}
+.pri{background:var(--g);border-color:var(--g);color:#1F2A0C;font-weight:600}
+.saldo .v{font-size:clamp(40px,8vw,56px);font-weight:700;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.pos{color:var(--gt)}.neg{color:var(--neg)}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.mini b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.mini span{font-size:12px;color:var(--mut)}
+h2{margin:0;font-size:18px;letter-spacing:-.01em}
+.sec{margin-top:16px}
+.wk{display:grid;grid-template-columns:52px minmax(0,1fr) 64px 64px;gap:10px;align-items:center;padding:7px 0}
+.track{height:14px;border-radius:999px;background:var(--soft);position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--g)}
+.fill.over{background:linear-gradient(90deg,var(--g) var(--s),light-dark(#5E8A16,#C6E08A) var(--s))}
+.mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.35}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.day{border-top:1px solid var(--line);padding:12px 0 6px}
+.dayh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.ent{display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:10px;min-height:48px}
+.ent:hover{background:var(--soft)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--mut);white-space:nowrap}
+.tag.g{background:light-dark(#E6F1CF,#2A331C);color:var(--gt)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px}
+.empty{color:var(--mut);text-align:center;padding:26px 10px}
+.ov{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:none;z-index:20}.ov.open{display:block}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--card);z-index:21;display:none;flex-direction:column;border-left:1px solid var(--line)}
+.panel.open{display:flex}
+.ph{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.pb{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px}
+.pf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mut)}
+.fld input,.fld select,.fld textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px;font-size:16px;color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.danger{color:var(--neg)}
+.note{font-size:13px;color:var(--mut);padding:10px 12px;border-radius:10px;background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--an);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;display:none;max-width:90vw}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink);font-size:14px;min-height:40px}
+.lock{position:fixed;inset:0;z-index:50;background:#313131;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+.lock[hidden]{display:none}
+.lock img{width:76px;height:76px;border-radius:50%}
+.lock h2{font-size:20px;text-align:center}
+.lock .msg{min-height:22px;color:#C9C9C9;font-size:14px;text-align:center;max-width:300px}
+.dots{display:flex;gap:16px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid #9AC33F}.dots i.f{background:#9AC33F}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+.pad button{height:76px;border-radius:50%;border:0;background:#454545;color:#fff;font-size:28px;font-weight:500}
+.pad button:active{background:#5A5A5A}.pad .x{background:none;font-size:15px}
+.lock .forgot{border:0;background:none;color:#B5D873;font-weight:600;font-size:14px;min-height:44px}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="grow" style="flex:1"><h1>Projektzeit Stets</h1><div style="font-size:15px;font-weight:600;color:var(--gt);margin-top:2px">Überstunden</div><div class="sub" id="hsub">Wird geladen…</div></div><button class="btn" id="bSet" aria-label="Einstellungen">Einstellungen</button></header>
+<div id="banner"></div>
+<div class="hero">
+ <section class="card pad timer" id="tcard" aria-label="Stoppuhr">
+  <div class="lbl"><span class="dot"></span><span id="tlbl">Nicht gestartet</span></div>
+  <div class="clock" id="tclock">0:00</div>
+  <div class="sub" style="color:#C9C9C9" id="tday">Heute erfasst: 0:00 h</div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px">
+   <button class="big go" id="bToggle" disabled>Lädt…</button>
+   <button class="lnk" id="bStartEdit" hidden>Startzeit ändern</button>
+  </div>
+ </section>
+ <section class="card pad saldo" aria-label="Saldo">
+  <div class="sub">Überstunden total</div>
+  <div class="v" id="saldo">0:00</div>
+  <div class="sub" id="saldoNote"></div>
+  <div class="mini"><div><span>Diese Woche</span><b id="mW">0:00</b></div><div><span>Dieser Monat</span><b id="mM">0:00</b></div><div><span>Heute</span><b id="mT">0:00</b></div></div>
+ </section>
+</div>
+
+<section class="card pad sec" aria-label="Woche">
+ <div class="bar"><h2 style="flex:1" id="wTitle">Diese Woche</h2><button class="btn" data-w="-1" aria-label="Vorherige Woche">‹</button><button class="btn" data-w="0">Heute</button><button class="btn" data-w="1" aria-label="Nächste Woche">›</button></div>
+ <div id="week"></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bMail">Woche per E-Mail melden</button><button class="btn" id="bWeekPdf">Woche als PDF teilen</button></div>
+ </section>
+
+<section class="card pad sec" aria-label="Einträge">
+ <div class="bar"><h2 style="flex:1" id="mTitle">Einträge</h2><button class="btn" data-m="-1" aria-label="Vorheriger Monat">‹</button><button class="btn" data-m="1" aria-label="Nächster Monat">›</button><button class="btn pri" id="bAdd">+ Eintrag</button></div>
+ <div id="list"></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bPdf">PDF exportieren</button><button class="btn" id="bCsv">Monat als CSV kopieren</button></div>
+</section>
+</div>
+<div class="ov" id="ov"></div>
+<aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle"></aside>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="fRestore" accept="application/json,.json" hidden>
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockT"><img src="icon-192.png" alt=""><h2 id="lockT">PIN eingeben</h2><div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="msg" id="lockMsg" role="status"></div>
+<div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><span></span><button data-k="0">0</button><button class="x" data-k="del" aria-label="Löschen">Löschen</button></div>
+<button class="forgot" id="forgot">PIN vergessen?</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>new Date(s+'T12:00:00');
+const today=()=>iso(new Date());
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d);};
+const monday=s=>{const d=parse(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d);};
+const kw=s=>{const d=parse(s);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const y=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-y)/864e5-3+(y.getDay()+6)%7)/7);};
+const hm=m=>{m=Math.round(m||0);const s=m<0?'−':'';m=Math.abs(m);return s+Math.floor(m/60)+':'+pad(m%60);};
+const sg=m=>(Math.round(m)>0?'+':'')+hm(m);
+const toMin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return(h||0)*60+(m||0);};
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
+const parseDur=v=>{v=String(v).trim().replace(',','.');if(!v)return 0;if(v.includes(':'))return toMin(v);const f=parseFloat(v);return isNaN(f)?0:Math.round(f*60);};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dmy=s=>parse(s).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric'});
+const dm=s=>parse(s).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit'});
+const fmtDay=s=>parse(s).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});
+const TYPEN={arbeit:'Arbeit',ferien:'Ferien',krank:'Krank',feiertag:'Feiertag',komp:'Kompensation'};
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000);}
+
+const DEF={startSaldo:0,laufend:null,name:''};
+const S={set:{...DEF},ent:[],mode:'laden',wOff:0,mOff:0};
+let sRef=null,eCol=null,dl=null;
+
+/* ---------- Rechnen ---------- */
+const dur=e=>{if(e.typ&&e.typ!=='arbeit')return 0;let d=toMin(e.bis)-toMin(e.von);if(d<0)d+=1440;return Math.max(0,d-(+e.pause||0));};
+function runMin(){const l=S.set.laufend;if(!l)return 0;return Math.max(0,Math.floor((Date.now()-new Date(l.ts).getTime())/60000));}
+function istOf(s){let m=S.ent.filter(e=>e.datum===s).reduce((a,e)=>a+dur(e),0);if(S.set.laufend&&S.set.laufend.datum===s)m+=runMin();return m;}
+function sumRange(a,b){let m=S.ent.filter(e=>e.datum>=a&&e.datum<=b).reduce((x,e)=>x+dur(e),0);const l=S.set.laufend;if(l&&l.datum>=a&&l.datum<=b)m+=runMin();return m;}
+const total=()=>(+S.set.startSaldo||0)+sumRange('0000-01-01','9999-12-31');
+const lastDay=mp=>{const d=parse(mp+'-01');return iso(new Date(d.getFullYear(),d.getMonth()+1,0));};
+
+/* ---------- Speichern ---------- */
+function persist(){try{localStorage.setItem('ueberstunden-v1',JSON.stringify({set:S.set,ent:S.ent}));}catch(e){}}
+async function saveSet(p){
+  const n={...S.set,...p};
+  if(S.mode==='db'){S.set=n;render();try{await sRef.set(JSON.parse(JSON.stringify(n)));}catch(e){toast('Speichern fehlgeschlagen.');}}
+  else{S.set=n;persist();render();}
+}
+async function saveEnt(e){
+  if(S.mode==='db'){const{id,...r}=e;try{await eCol.doc(id).set(r);}catch(x){toast(x&&x.code==='quota_exceeded'?'Speicher voll.':'Speichern fehlgeschlagen.');}}
+  else{const i=S.ent.findIndex(x=>x.id===e.id);if(i>=0)S.ent[i]=e;else S.ent.push(e);persist();render();}
+}
+async function delEnt(id){
+  if(S.mode==='db'){try{await eCol.doc(id).delete();}catch(x){toast('Löschen fehlgeschlagen.');}}
+  else{S.ent=S.ent.filter(x=>x.id!==id);persist();render();}
+}
+
+/* ---------- Anzeige ---------- */
+function renderTimer(){
+  const l=S.set.laufend,t=today(),run=!!l;
+  $('#tcard').classList.toggle('run',run);
+  $('#tlbl').textContent=run?'Läuft seit '+l.von+(l.datum!==t?' ('+fmtDay(l.datum)+')':''):'Nicht gestartet';
+  $('#tclock').textContent=hm(run?runMin():0);
+  $('#tday').textContent='Heute erfasst: '+hm(istOf(t))+' h';
+  const b=$('#bToggle');b.disabled=false;b.textContent=run?'Stopp':'Start';b.className='big '+(run?'stop':'go');
+  $('#bStartEdit').hidden=!run;
+  $('#saldo').textContent=hm(total());
+  $('#saldoNote').textContent='alle erfassten Stunden'+(S.set.startSaldo?' · inkl. Übertrag '+hm(S.set.startSaldo):'');
+  const mw=monday(t),m0=t.slice(0,8)+'01';
+  $('#mW').textContent=hm(sumRange(mw,addD(mw,6)));$('#mM').textContent=hm(sumRange(m0,lastDay(t.slice(0,7))));$('#mT').textContent=hm(istOf(t));
+}
+function render(){
+  if(S.mode==='laden')return;
+  renderTimer();
+  const t=today(),ws=addD(monday(t),S.wOff*7);
+  const days=Array.from({length:7},(_,i)=>addD(ws,i));
+  const wsum=days.reduce((a,d)=>a+istOf(d),0);
+  $('#wTitle').textContent=(S.wOff===0?'Diese Woche':'Woche')+' · KW '+kw(ws)+' · '+hm(wsum)+' h';
+  const maxV=Math.max(60,...days.map(istOf));
+  $('#week').innerHTML=days.map(d=>{const ist=istOf(d);
+    return '<div class="wk" style="grid-template-columns:52px minmax(0,1fr) 64px"><span style="font-size:14px'+(d===t?';font-weight:700':'')+'">'+esc(parse(d).toLocaleDateString('de-CH',{weekday:'short'}))+' '+parse(d).getDate()+'.</span>'+
+    '<div class="track" role="img" aria-label="'+esc(hm(ist)+' Stunden')+'"><div class="fill" style="width:'+(ist/maxV*100).toFixed(1)+'%"></div></div>'+
+    '<span class="num'+(ist?'':' sub')+'">'+(ist?hm(ist):'–')+'</span></div>';}).join('');
+  const md=new Date();md.setDate(1);md.setMonth(md.getMonth()+S.mOff);
+  const mp=iso(md).slice(0,7);
+  const es=S.ent.filter(e=>e.datum.startsWith(mp)&&(!e.typ||e.typ==='arbeit'));
+  $('#mTitle').textContent=md.toLocaleDateString('de-CH',{month:'long',year:'numeric'})+' · '+hm(es.reduce((a,e)=>a+dur(e),0))+' h';
+  const ds=[...new Set(es.map(e=>e.datum))].sort().reverse();
+  $('#list').innerHTML=ds.length?ds.map(d=>'<div class="day"><div class="dayh"><b style="flex:1">'+esc(fmtDay(d))+'</b><b class="num pos">'+hm(es.filter(e=>e.datum===d).reduce((a,e)=>a+dur(e),0))+' h</b></div>'+
+    es.filter(e=>e.datum===d).sort((a,b)=>String(a.von).localeCompare(b.von)).map(e=>'<button class="ent" data-edit="'+esc(e.id)+'">'+
+      '<span style="font-variant-numeric:tabular-nums;font-weight:600">'+esc(e.von)+'–'+esc(e.bis)+'</span><span style="flex:1" class="sub">'+(+e.pause?'Pause '+esc(e.pause)+' min':'')+'</span><span class="num">'+hm(dur(e))+'</span></button>'+(e.notiz?'<div style="padding:0 10px 8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">'+esc(e.notiz)+'</div>':'')).join('')+'</div>').join('')
+    :'<div class="empty">Keine Einträge in diesem Monat. Starte die Uhr oder trage Zeiten mit „+ Eintrag“ nach.</div>';
+}
+
+/* ---------- Panel ---------- */
+let pSub=null,pDel=null,armed=false;
+function open(title,body,onSub,del,ok){
+  pSub=onSub;pDel=del||null;armed=false;
+  $('#panel').innerHTML='<form id="pf" style="display:contents"><div class="ph"><h2 id="ptitle" style="flex:1">'+esc(title)+'</h2><button type="button" class="btn" data-close aria-label="Schliessen">✕</button></div><div class="pb">'+body+'</div><div class="pf">'+(del?'<button type="button" class="btn danger" data-del>Löschen</button>':'')+'<span style="margin-left:auto"></span><button type="button" class="btn" data-close>Abbrechen</button><button class="btn pri">'+esc(ok||'Speichern')+'</button></div></form>';
+  $('#panel').classList.add('open');$('#ov').classList.add('open');
+  syncTyp();
+}
+function close(){$('#panel').classList.remove('open');$('#ov').classList.remove('open');pSub=null;}
+const F=(n,l,v,t='text',x='')=>'<label class="fld">'+esc(l)+'<input name="'+n+'" type="'+t+'" value="'+esc(v??'')+'" '+x+'></label>';
+function syncTyp(){const s=$('#panel select[name=typ]');if(!s)return;const w=s.value==='arbeit';const g=$('#tfields');if(g)g.style.display=w?'':'none';$('#panel').querySelectorAll('#tfields input[name=von],#tfields input[name=bis]').forEach(i=>i.required=w);}
+function entForm(e,afterStop){
+  const neu=!e;e=e||{id:newId(),datum:today(),von:'17:00',bis:'19:00',pause:0,notiz:''};
+  open(neu?'Überstunden nachtragen':afterStop?'Was hast du gemacht?':'Eintrag bearbeiten',
+   F('datum','Datum',e.datum,'date','required')+
+   '<div class="three">'+F('von','Von',e.von,'time','required')+F('bis','Bis',e.bis,'time','required')+F('pause','Pause (min)',e.pause||0,'number','min="0" step="5" inputmode="numeric"')+'</div><div class="note">Liegt „Bis“ vor „Von“, zählt der Eintrag über Mitternacht.</div>'+
+   '<label class="fld">Was hast du gemacht?<textarea name="notiz" rows="5" placeholder="z. B. Werkzeug WZ-0425 fertig montiert, Bemusterung an Presse 3">'+esc(e.notiz||'')+'</textarea></label><div class="note">Tipp: Tippe auf der Tastatur auf das Mikrofon und sprich, dann schreibt das iPhone den Text für dich.</div>',
+   async d=>{const o={id:e.id,datum:d.datum,typ:'arbeit',von:d.von,bis:d.bis,pause:+d.pause||0,notiz:d.notiz};
+     if(dur(o)<=0){toast('Die Dauer ist 0. Bitte Zeiten prüfen.');return false;}
+     await saveEnt(o);toast(neu?'Eintrag gespeichert':'Eintrag aktualisiert');},
+   neu?null:async()=>{await delEnt(e.id);toast('Eintrag gelöscht');});
+}
+function setForm(){
+  const s=S.set;
+  open('Einstellungen',
+   F('name','Dein Name (für PDF und E-Mail)',s.name||'','text','autocomplete="name"')+
+   '<div class="two">'+F('mail','Wochenbericht an (E-Mail)',s.mail||'','email','placeholder="name@firma.ch" autocomplete="off"')+F('mailName','Anrede',s.mailName||'Laurence','text')+'</div>'+
+   F('startSaldo','Übertrag: bisherige Überstunden (h:mm, optional)',s.startSaldo?hm(s.startSaldo):'','text','inputmode="decimal" placeholder="z. B. 12:30"')+
+   '<div class="note">Jede erfasste Arbeitszeit zählt als Überstunden. Es gibt keine Sollzeit.</div>'+
+   '<div class="fld">Datensicherung<div class="note" style="color:var(--mut)">Die Daten liegen nur auf diesem Gerät. Sichere sie ab und zu, zum Beispiel in iCloud Drive.</div><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="bBackup">Sicherung speichern</button><button type="button" class="btn" id="bRestore">Sicherung laden</button></div></div>'+
+   '<div class="fld">Sicherheit<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="bPinChange">PIN ändern</button><button type="button" class="btn" id="bLockNow">Jetzt sperren</button></div><div class="note" style="color:var(--mut)">Die App sperrt sich beim Öffnen und nach einer Minute im Hintergrund.</div></div>',
+   async d=>{await saveSet({name:d.name||'',mail:d.mail||'',mailName:d.mailName||'',startSaldo:parseDur(d.startSaldo)});toast('Einstellungen gespeichert');});
+}
+function startForm(){
+  const l=S.set.laufend;
+  open('Startzeit ändern',F('datum','Datum',l.datum,'date','required')+F('von','Gestartet um',l.von,'time','required'),
+   async d=>{const ts=new Date(d.datum+'T'+d.von+':00');if(ts>new Date()){toast('Startzeit liegt in der Zukunft.');return false;}
+     await saveSet({laufend:{datum:d.datum,von:d.von,ts:ts.toISOString()}});});
+}
+
+/* ---------- PDF-Export ---------- */
+const WIN={'€':128,'‚':130,'„':132,'…':133,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'−':45};
+const enc=t=>Array.from(String(t??'')).map(c=>{const k=c.charCodeAt(0);const v=WIN[c]??(k<256?k:63);const ch=String.fromCharCode(v);return ch==='('||ch===')'||ch==='\\'?'\\'+ch:ch;}).join('');
+const CW={' ':278,'.':278,',':278,':':278,'-':333,'+':584,'–':556,'/':278,'(':333,')':333,'i':222,'l':222,'j':222,'I':278,'f':278,'t':278,'r':333,'m':833,'w':722,'M':833,'W':944};
+const tw=(t,size,bold)=>Array.from(String(t)).reduce((a,c)=>a+(/[0-9]/.test(c)?556:CW[c]??(/[A-ZÄÖÜ]/.test(c)?667:/[a-zäöüß]/.test(c)?520:556)),0)*size/1000*(bold?1.05:1);
+const wrap=(t,w,size)=>{if(!t)return[];const out=[];let cur='';for(const word of t.split(' ')){const nx=cur?cur+' '+word:word;if(tw(nx,size)<=w)cur=nx;else{if(cur)out.push(cur);cur=tw(word,size)<=w?word:fit(word,w,size);}}if(cur)out.push(cur);return out;};
+const fit=(t,w,size,bold)=>{t=String(t);if(tw(t,size,bold)<=w)return t;while(t.length&&tw(t+'…',size,bold)>w)t=t.slice(0,-1);return t+'…';};
+function buildPdf(a0,b0,label,name){
+  const W=595,H=842,L=40,R=555,pages=[];let c='';
+  const hex=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
+  const rect=(x,y,w,h,f)=>{c+=hex(f)+' rg '+x.toFixed(1)+' '+(H-y-h).toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1)+' re f\n';};
+  const line=(x1,y,x2,col='#D5D8DD',wd=0.6)=>{c+=hex(col)+' RG '+wd+' w '+x1+' '+(H-y).toFixed(1)+' m '+x2+' '+(H-y).toFixed(1)+' l S\n';};
+  const txt=(x,y,t,o={})=>{const sz=o.size||9,b=o.bold;let s=String(t);if(o.max)s=fit(s,o.max,sz,b);let xx=x;if(o.align==='r')xx=x-tw(s,sz,b);
+    c+='BT '+hex(o.color||'#17191C')+' rg /'+(b?'F2':'F1')+' '+sz+' Tf '+xx.toFixed(1)+' '+(H-y).toFixed(1)+' Td ('+enc(s)+') Tj ET\n';};
+  const mName=label,last=b0;
+  const es=S.ent.filter(e=>e.datum>=a0&&e.datum<=b0&&(!e.typ||e.typ==='arbeit')).sort((a,b)=>(a.datum+a.von).localeCompare(b.datum+b.von));
+  const sumM=es.reduce((a,e)=>a+dur(e),0),nDays=new Set(es.map(e=>e.datum)).size;
+  const tot=(+S.set.startSaldo||0)+S.ent.filter(e=>e.datum<=last).reduce((a,e)=>a+dur(e),0);
+  const X={d:L+6,z:104,p:236,h:290,n:306};
+  const header=first=>{rect(0,0,W,first?78:46,'#313131');rect(0,first?78:46,W,4,'#9AC33F');
+    txt(L,first?36:28,'Überstunden-Nachweis',{size:first?20:13,bold:1,color:'#FFFFFF'});txt(R,first?36:28,mName,{size:first?13:11,align:'r',color:'#FFFFFF'});
+    if(first)txt(L,60,'Projektzeit Stets · MECANOR SA',{size:9,color:'#C9C9C9'});};
+  const tHead=y=>{rect(L,y,R-L,20,'#F1F4EC');[['Datum',X.d],['Von – Bis',X.z],['Pause',X.p,1],['Stunden',X.h,1],['Was gemacht',X.n]].forEach(([l,x,r])=>txt(x,y+13.5,l,{size:8,bold:1,color:'#4A5058',align:r?'r':''}));return y+20;};
+  header(true);let y=104;
+  txt(L,y,'Name',{size:8,color:'#5A6068'});txt(L,y+14,name||'–',{size:11,bold:1,max:200});
+  txt(300,y,'Zeitraum',{size:8,color:'#5A6068'});txt(300,y+14,dmy(a0)+' – '+dmy(last),{size:11,bold:1});
+  y=140;const bw=(R-L-20)/3;
+  [['Überstunden '+label,hm(sumM)+' h'],['Tage mit Überstunden',String(nDays)],['Total per '+dmy(last<today()?last:today()),hm(tot)+' h']].forEach((k,i)=>{
+    const x=L+i*(bw+10);rect(x,y,bw,52,i===2?'#313131':'#F4F5F6');
+    txt(x+10,y+17,k[0],{size:8,color:i===2?'#C9C9C9':'#5A6068'});txt(x+10,y+39,k[1],{size:17,bold:1,color:i===2?'#FFFFFF':i===0?'#4F7210':'#17191C'});});
+  y=tHead(208);const RH=16;
+  const pushPage=()=>{pages.push(c);c='';header(false);y=tHead(66);};
+  if(!es.length){txt(L+6,y+16,'Keine Überstunden in diesem Monat erfasst.',{size:9,color:'#5A6068'});y+=26;}
+  let prev='';
+  es.forEach(e=>{
+    const nl=wrap(String(e.notiz||'').replace(/\s+/g,' ').trim(),R-X.n,8),rh=Math.max(RH,6+nl.length*10.5);
+    if(y+rh>780){pushPage();prev='';}
+    const yy=y+11,nd=e.datum!==prev;prev=e.datum;
+    if(nd)txt(X.d,yy,parse(e.datum).toLocaleDateString('de-CH',{weekday:'short'})+' '+dm(e.datum),{size:8.5,bold:1});
+    txt(X.z,yy,e.von+' – '+e.bis,{size:8.5});
+    if(+e.pause)txt(X.p,yy,e.pause+' min',{size:8.5,align:'r'});
+    txt(X.h,yy,hm(dur(e)),{size:8.5,bold:1,align:'r'});
+    nl.forEach((t,i)=>txt(X.n,yy+i*10.5,t,{size:8,color:'#3A3F47'}));
+    line(L,y+rh,R,'#E6E8EB',0.4);y+=rh;
+  });
+  if(y+24>790)pushPage();
+  rect(L,y,R-L,22,'#F1F4EC');txt(X.d,y+14.5,'Total',{size:9,bold:1});txt(X.h,y+14.5,hm(sumM),{size:9,bold:1,align:'r',color:'#4F7210'});y+=22;
+  if(y+50>808)pushPage();y+=36;
+  line(L,y,L+200,'#8A9099',0.6);line(R-200,y,R,'#8A9099',0.6);
+  txt(L,y+12,'Datum, Unterschrift Mitarbeiter/in',{size:7.5,color:'#5A6068'});txt(R-200,y+12,'Datum, Unterschrift Vorgesetzte/r',{size:7.5,color:'#5A6068'});
+  pages.push(c);
+  const stamp='Projektzeit Stets · Erstellt am '+new Date().toLocaleDateString('de-CH')+' '+nowHM()+(S.set.startSaldo?' · Total inkl. Übertrag '+hm(S.set.startSaldo)+' h':'');
+  const fin=pages.map((p,i)=>{c='';txt(L,822,stamp,{size:7,color:'#8A9099'});txt(R,822,'Seite '+(i+1)+' von '+pages.length,{size:7,color:'#8A9099',align:'r'});return p+c;});
+  const objs=[];const add=s=>{objs.push(s);return objs.length;};
+  const cat=add(''),pg=add(''),f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const kids=fin.map(p=>{const st=add('<< /Length '+p.length+' >>\nstream\n'+p+'endstream');return add('<< /Type /Page /Parent '+pg+' 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 '+f1+' 0 R /F2 '+f2+' 0 R >> >> /Contents '+st+' 0 R >>');});
+  objs[cat-1]='<< /Type /Catalog /Pages '+pg+' 0 R >>';
+  objs[pg-1]='<< /Type /Pages /Kids ['+kids.map(k=>k+' 0 R').join(' ')+'] /Count '+kids.length+' >>';
+  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];
+  objs.forEach((o,i)=>{off.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
+  const xr=out.length;out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+  out+='trailer\n<< /Size '+(objs.length+1)+' /Root '+cat+' 0 R /Info << /Title ('+enc('Überstunden-Nachweis '+mName)+') /Producer (Projektzeit Stets) >> >>\nstartxref\n'+xr+'\n%%EOF';
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u;
+}
+function pdfForm(){
+  const ms=[];const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+S.mOff);
+  for(let i=-12;i<=1;i++){const x=new Date(d.getFullYear(),d.getMonth()+i,1);ms.push([iso(x).slice(0,7),x.toLocaleDateString('de-CH',{month:'long',year:'numeric'})]);}
+  const cur=iso(d).slice(0,7);
+  open('PDF exportieren','<label class="fld">Monat<select name="monat">'+ms.reverse().map(([v,l])=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'+
+   F('name','Dein Name auf dem Nachweis',S.set.name||'','text','placeholder="Vorname Nachname" autocomplete="name"')+
+   '<div class="note">Das PDF listet alle Überstunden des Monats mit Zeiten, Pausen und Notizen, dazu Monatstotal, Gesamttotal und Felder für Unterschriften.</div>',
+   async v=>{
+     if((v.name||'')!==(S.set.name||''))saveSet({name:v.name||''});
+     let bytes;try{bytes=buildPdf(v.monat+'-01',lastDay(v.monat),parse(v.monat+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'}),v.name);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
+     const fn='Ueberstunden_'+v.monat+(v.name?'_'+v.name.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g,'_'):'')+'.pdf';
+     await saveFile(fn,bytes,'application/pdf');
+   },null,'PDF erstellen');
+}
+
+async function saveFile(fn,data,type){
+  const file=new File([data],fn,{type});
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:fn}); return; } }
+  catch(e){ if(e&&e.name==='AbortError')return; }
+  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei gespeichert');
+}
+function weekRange(){const ws=addD(monday(today()),S.wOff*7);return [ws,addD(ws,6)];}
+function weekMail(){
+  const [a,b]=weekRange(),k=kw(a);
+  const es=S.ent.filter(e=>e.datum>=a&&e.datum<=b&&(!e.typ||e.typ==='arbeit')).sort((x,y)=>(x.datum+x.von).localeCompare(y.datum+y.von));
+  const sum=es.reduce((x,e)=>x+dur(e),0);
+  const lines=es.map(e=>parse(e.datum).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'})+': '+e.von+'–'+e.bis+(+e.pause?' (Pause '+e.pause+' min)':'')+' = '+hm(dur(e))+' h'+(e.notiz?' – '+e.notiz:''));
+  const subj='Überstunden KW '+k+' ('+dm(a)+'–'+dmy(b)+')'+(S.set.name?' – '+S.set.name:'');
+  const body='Hallo '+(S.set.mailName||'Laurence')+',\n\nhier meine Überstunden der KW '+k+':\n\n'+(lines.length?lines.join('\n'):'Diese Woche keine Überstunden.')+'\n\nTotal KW '+k+': '+hm(sum)+' h\nÜberstunden total: '+hm(total())+' h\n\nLiebe Grüsse\n'+(S.set.name||'');
+  return {subj,body,to:S.set.mail||''};
+}
+/* ---------- Aktionen ---------- */
+async function toggle(){
+  const l=S.set.laufend;
+  if(!l){const d=new Date();await saveSet({laufend:{datum:iso(d),von:nowHM(),ts:d.toISOString()}});toast('Gestartet um '+nowHM());return;}
+  const start=new Date(l.ts),end=new Date();
+  const mins=Math.floor((end-start)/60000);
+  if(mins<1){await saveSet({laufend:null});toast('Unter einer Minute, nichts gespeichert.');return;}
+  if(iso(start)===iso(end)||mins<1440){
+    const ne={id:newId(),datum:l.datum,typ:'arbeit',von:l.von,bis:nowHM(),pause:0,notiz:''};
+    await saveEnt(ne);await saveSet({laufend:null});
+    toast('Gestoppt: '+hm(mins)+' erfasst');entForm(ne,true);setTimeout(()=>{const t=$('#panel textarea');t&&t.focus();},60);return;
+  }
+  await saveSet({laufend:null});
+  toast('Gestoppt: '+hm(mins)+' erfasst');
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='bToggle')return toggle();
+  if(b.id==='bStartEdit')return startForm();
+  if(b.id==='bAdd')return entForm();
+  if(b.id==='bSet')return setForm();
+  if(b.dataset.edit)return entForm(S.ent.find(x=>x.id===b.dataset.edit));
+  if(b.dataset.w!==undefined){S.wOff=b.dataset.w==='0'?0:S.wOff+(+b.dataset.w);render();return;}
+  if(b.dataset.m!==undefined){S.mOff+=+b.dataset.m;render();return;}
+  if(b.dataset.close!==undefined)return close();
+  if(b.dataset.del!==undefined){if(!armed){armed=true;b.textContent='Wirklich löschen?';return;}await pDel();close();return;}
+  if(b.id==='bPdf')return pdfForm();
+  if(b.id==='bMail'){const m=weekMail();if(!m.to){toast('Bitte zuerst in den Einstellungen die E-Mail-Adresse eintragen.');return setForm();}
+    location.href='mailto:'+encodeURIComponent(m.to)+'?subject='+encodeURIComponent(m.subj)+'&body='+encodeURIComponent(m.body);return;}
+  if(b.id==='bWeekPdf'){const [a,z]=weekRange();const bytes=buildPdf(a,z,'KW '+kw(a),S.set.name);return saveFile('Ueberstunden_KW'+kw(a)+'_'+a.slice(0,4)+'.pdf',bytes,'application/pdf');}
+  if(b.id==='bBackup'){return saveFile('Projektzeit-Sicherung_'+today()+'.json',JSON.stringify({set:{...S.set},ent:S.ent},null,1),'application/json');}
+  if(b.id==='bRestore'){$('#fRestore').click();return;}
+  if(b.id==='bPinChange'){close();return lockShow('verify');}
+  if(b.id==='bLockNow'){close();return lockShow('unlock');}
+  if(b.id==='bCsv'){
+    const md=new Date();md.setDate(1);md.setMonth(md.getMonth()+S.mOff);const mp=iso(md).slice(0,7);
+    const rows=[['Datum','Art','Von','Bis','Pause (min)','Dauer (h:mm)','Was gemacht'],...S.ent.filter(x=>x.datum.startsWith(mp)).sort((a,b)=>(a.datum+a.von).localeCompare(b.datum+b.von)).map(x=>[x.datum,TYPEN[x.typ||'arbeit'],x.von,x.bis,x.pause||0,hm(dur(x)),x.notiz||''])];
+    const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
+    try{await navigator.clipboard.writeText(csv);toast('CSV kopiert. In Excel einfügen.');}
+    catch(x){open('CSV zum Kopieren','<textarea class="fld" style="min-height:300px;font-family:ui-monospace,monospace;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)" readonly>'+esc(csv)+'</textarea>',async()=>{});}
+  }
+});
+$('#ov').addEventListener('click',close);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#panel').classList.contains('open'))close();});
+document.addEventListener('change',e=>{if(e.target.name==='typ')syncTyp();});
+document.addEventListener('submit',async e=>{if(e.target.id!=='pf')return;e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target).entries());if(pSub){const r=await pSub(d);if(r!==false)close();}});
+setInterval(()=>{if(S.mode!=='laden')renderTimer();},15000);
+$('#fRestore').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.ent))throw 0;S.set={...DEF,...d.set,laufend:d.set&&d.set.laufend||null};S.ent=d.ent;persist();render();close();toast(d.ent.length+' Einträge geladen');}
+  catch(x){toast('Diese Datei ist keine gültige Sicherung.');}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.mode!=='laden')render();});
+
+/* ---------- PIN-Sperre ---------- */
+const PK='projektzeit-pin';
+const getPin=()=>{try{return JSON.parse(localStorage.getItem(PK)||'null');}catch(e){return null;}};
+const putPin=r=>{try{localStorage.setItem(PK,JSON.stringify(r));}catch(e){}};
+async function pinHash(p,salt){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+p+':projektzeit'));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');}
+const L={mode:'unlock',buf:'',first:'',hiddenAt:0};
+function lockShow(mode){L.mode=mode;L.buf='';L.first='';$('#lock').hidden=false;const w=document.querySelector('.wrap');w.setAttribute('aria-hidden','true');w.style.visibility='hidden';lockPaint('');}
+function lockHide(){$('#lock').hidden=true;const w=document.querySelector('.wrap');w.removeAttribute('aria-hidden');w.style.visibility='';render();}
+function lockPaint(msg){
+  $('#lockT').textContent={unlock:'PIN eingeben',verify:'Aktuellen PIN eingeben',set1:'Neuen PIN wählen',set2:'PIN wiederholen'}[L.mode];
+  $('#lockMsg').textContent=msg||(L.mode==='set1'?'4 Ziffern. Schützt deine Daten auf diesem Gerät.':'');
+  document.querySelectorAll('#dots i').forEach((d,i)=>d.classList.toggle('f',i<L.buf.length));
+  $('#forgot').hidden=!(L.mode==='unlock');
+}
+function lockErr(msg){const d=$('#dots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');L.buf='';lockPaint(msg);}
+async function lockDigit(k){
+  const r=getPin();
+  if((L.mode==='unlock'||L.mode==='verify')&&r&&r.until&&Date.now()<r.until){lockPaint('Zu viele Versuche. Warte '+Math.ceil((r.until-Date.now())/1000)+' Sekunden.');return;}
+  if(k==='del'){L.buf=L.buf.slice(0,-1);lockPaint('');return;}
+  if(L.buf.length>=4)return;
+  L.buf+=k;lockPaint('');if(L.buf.length<4)return;
+  const p=L.buf;
+  if(L.mode==='set1'){L.first=p;L.mode='set2';L.buf='';lockPaint('');return;}
+  if(L.mode==='set2'){
+    if(p!==L.first){L.mode='set1';L.first='';return lockErr('Die PINs stimmen nicht überein. Nochmals wählen.');}
+    const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+    putPin({salt,h:await pinHash(p,salt),fails:0,until:0});toast('PIN gespeichert');return lockHide();
+  }
+  if(await pinHash(p,r.salt)===r.h){putPin({...r,fails:0,until:0});if(L.mode==='verify'){L.mode='set1';L.buf='';return lockPaint('');}return lockHide();}
+  const fails=(r.fails||0)+1,wait=fails>=5?Math.min(3600,30*2**(fails-5)):0;
+  putPin({...r,fails,until:wait?Date.now()+wait*1000:0});
+  lockErr(wait?'Falscher PIN. Gesperrt für '+wait+' Sekunden.':'Falscher PIN.');
+}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)lockDigit(b.dataset.k);});
+document.addEventListener('keydown',e=>{if($('#lock').hidden)return;if(/^[0-9]$/.test(e.key))lockDigit(e.key);else if(e.key==='Backspace')lockDigit('del');});
+let forgotArmed=0;
+$('#forgot').addEventListener('click',()=>{
+  if(Date.now()-forgotArmed>8000){forgotArmed=Date.now();lockPaint('Ohne PIN geht es nur so: Alle Daten auf diesem Gerät löschen und neu beginnen. Eine Sicherung kannst du danach wieder laden. Zum Löschen nochmals tippen.');$('#forgot').textContent='Alles löschen und neu beginnen';return;}
+  try{localStorage.removeItem('ueberstunden-v1');localStorage.removeItem(PK);}catch(e){}
+  S.set={...DEF};S.ent=[];$('#forgot').textContent='PIN vergessen?';lockShow('set1');lockPaint('Alle Daten gelöscht. Wähle einen neuen PIN.');
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){L.hiddenAt=Date.now();}else if(getPin()&&$('#lock').hidden&&L.hiddenAt&&Date.now()-L.hiddenAt>60000){lockShow('unlock');}});
+
+/* ---------- Start ---------- */
+function local(why){
+  S.mode='local';
+  try{const d=JSON.parse(localStorage.getItem('ueberstunden-v1')||'null');if(d){S.set={...DEF,...d.set};S.ent=d.ent||[];}}catch(e){}
+  $('#hsub').textContent='Gespeichert auf diesem Gerät';
+  if(why)$('#banner').innerHTML='<div class="note" style="margin-bottom:14px">'+esc(why)+'</div>';
+  render();
+}
+local();
+lockShow(getPin()?'unlock':'set1');
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
