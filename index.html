@@ -85,7 +85,8 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .danger{color:var(--neg)}
 .note{font-size:13px;color:var(--mut);padding:10px 12px;border-radius:10px;background:var(--soft)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--an);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;display:none;max-width:90vw}
+.undo{border:0;background:none;color:#C6E08A;font-weight:700;min-height:40px;padding:0 6px}
+.toast{align-items:center;gap:8px;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--an);color:#fff;padding:10px 16px;border-radius:10px;z-index:30;display:none;max-width:90vw}
 .days{display:flex;flex-wrap:wrap;gap:6px}
 .days label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink);font-size:14px;min-height:40px}
 .lock{position:fixed;inset:0;z-index:50;background:#313131;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
@@ -112,6 +113,7 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .cday.has{background:light-dark(#EEF5DD,#26301A);border-color:light-dark(#C5DC8E,#4E6128)}
 .cday.out{opacity:.35}.cday.today b{font-weight:800}.cday.today{border-color:var(--ink)}
 .cday.sel{outline:3px solid var(--g);outline-offset:-1px}
+.ef.newf{border:2px dashed light-dark(#C5DC8E,#4E6128)}
 .ef{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}
 </style>
 </head>
@@ -137,18 +139,20 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
  </section>
 </div>
 
+<section class="card pad sec" aria-label="Einträge">
+ <div class="bar"><h2 style="flex:1" id="mTitle">Kalender</h2><button class="btn" data-m="-1" aria-label="Vorheriger Monat">‹</button><button class="btn" data-m="1" aria-label="Nächster Monat">›</button><button class="btn pri" id="bAdd">+ Eintrag</button></div>
+ <div class="cal" id="cal"></div>
+ <div id="list"></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bPdf">PDF exportieren</button><button class="btn" id="bCsv">Monat als CSV kopieren</button></div>
+</section>
+
 <section class="card pad sec" aria-label="Woche">
  <div class="bar"><h2 style="flex:1" id="wTitle">Diese Woche</h2><button class="btn" data-w="-1" aria-label="Vorherige Woche">‹</button><button class="btn" data-w="0">Heute</button><button class="btn" data-w="1" aria-label="Nächste Woche">›</button></div>
  <div id="week"></div>
  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bMail">Woche per E-Mail melden</button><button class="btn" id="bWeekPdf">Woche als PDF teilen</button></div>
  </section>
 
-<section class="card pad sec" aria-label="Einträge">
- <div class="bar"><h2 style="flex:1" id="mTitle">Einträge</h2><button class="btn" data-m="-1" aria-label="Vorheriger Monat">‹</button><button class="btn" data-m="1" aria-label="Nächster Monat">›</button><button class="btn pri" id="bAdd">+ Eintrag</button></div>
- <div class="cal" id="cal"></div>
- <div id="list"></div>
- <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bPdf">PDF exportieren</button><button class="btn" id="bCsv">Monat als CSV kopieren</button></div>
-</section>
+
 </div>
 <div class="ov" id="ov"></div>
 <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle"></aside>
@@ -179,6 +183,7 @@ const dmy=s=>parse(s).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit',
 const dm=s=>parse(s).toLocaleDateString('de-CH',{day:'2-digit',month:'2-digit'});
 const fmtDay=s=>parse(s).toLocaleDateString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit'});
 const TYPEN={arbeit:'Arbeit',ferien:'Ferien',krank:'Krank',feiertag:'Feiertag',komp:'Kompensation'};
+function undoToast(t,fn){const e=$('#toast');e.innerHTML='';const sp=document.createElement('span');sp.textContent=t+' ';const u=document.createElement('button');u.textContent='Rückgängig';u.className='undo';u.onclick=()=>{e.style.display='none';fn();};e.append(sp,u);e.style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',7000);}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000);}
 
 const DEF={startSaldo:0,laufend:null,name:'Ray',projekt:'Stets'};
@@ -245,11 +250,12 @@ function render(){
     return '<button class="cday'+(out?' out':'')+(h?' has':'')+(d===t?' today':'')+(d===S.selDay?' sel':'')+'" data-day="'+d+'" aria-label="'+esc(fmtDay(d)+(h?', '+hm(h)+' Stunden':''))+'"'+(d===S.selDay?' aria-pressed="true"':'')+'><b>'+parse(d).getDate()+'</b><span>'+(h?hm(h):'')+'</span></button>';}).join('');
   const sd=S.selDay,de=S.ent.filter(e=>e.datum===sd&&(!e.typ||e.typ==='arbeit')).sort((a,b)=>String(a.von).localeCompare(b.von));
   $('#list').innerHTML='<div class="dayh" style="margin:14px 0 4px"><b style="flex:1;font-size:17px">'+esc(parse(sd).toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'}))+'</b><b class="num pos">'+hm(istOf(sd))+' h</b></div>'+
-    (de.length?de.map(e=>'<form class="ef" data-id="'+esc(e.id)+'"><div class="three" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr)">'+F('von','Von',e.von,'time','required')+F('bis','Bis',e.bis,'time','required')+F('pause','Pause min',e.pause||0,'number','min="0" step="5" inputmode="numeric"')+'</div>'+
+    (de.length?de.map(e=>'<form class="ef" data-id="'+esc(e.id)+'"><div class="three" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr)">'+T('von','Von',e.von,'required')+T('bis','Bis',e.bis,'required')+F('pause','Pause min',e.pause||0,'number','min="0" step="5" inputmode="numeric"')+'</div>'+
       '<label class="fld">Was hast du gemacht?<textarea name="notiz" rows="3">'+esc(e.notiz||'')+'</textarea></label>'+
       '<div class="erow" style="flex-wrap:wrap"><span class="sub" style="flex:1 1 100%">Dauer <b data-dur style="color:var(--ink)">'+hm(dur(e))+' h</b></span><button type="button" class="lnk" data-edit="'+esc(e.id)+'" style="font-weight:500">Datum ändern</button><span style="flex:1"></span><button class="btn pri" type="submit">Speichern</button><button type="button" class="del" data-delq="'+esc(e.id)+'" aria-label="Eintrag löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></form>').join('')
     :'<div class="empty" style="padding:16px 10px">Keine Einträge an diesem Tag.</div>')+
-    '<button class="btn" data-addday="'+esc(sd)+'" style="width:100%;margin-top:10px">+ Eintrag am '+esc(fmtDay(sd))+'</button>';
+    (()=>{const sl=nextSlot(sd);return '<form class="ef newf" data-new="'+esc(sd)+'" id="newForm"><b>Neuer Eintrag am '+esc(fmtDay(sd))+'</b><div class="three" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr)">'+T('von','Von','','placeholder="'+sl.von.replace(':','')+'"')+T('bis','Bis','','required')+F('pause','Pause min','','number','min="0" step="5" inputmode="numeric" placeholder="0"')+'</div>'+
+      '<label class="fld">Was hast du gemacht?<textarea name="notiz" rows="3" placeholder="Tipp: Mikrofon auf der Tastatur zum Diktieren"></textarea></label><div class="erow"><span class="sub" style="flex:1">Dauer <b data-dur style="color:var(--ink)">–</b></span><button class="btn pri" type="submit">Hinzufügen</button></div></form>';})();
 }
 
 /* ---------- Panel ---------- */
@@ -262,15 +268,20 @@ function open(title,body,onSub,del,ok){
 }
 function close(){$('#panel').classList.remove('open');$('#ov').classList.remove('open');pSub=null;}
 const F=(n,l,v,t='text',x='')=>'<label class="fld">'+esc(l)+'<input name="'+n+'" type="'+t+'" value="'+esc(v??'')+'" '+x+'></label>';
+const normT=v=>{v=String(v||'').trim();if(!v)return null;let h,m;const p=v.split(/[:.,\s]/).filter(Boolean);
+  if(p.length>=2){h=+p[0];m=+p[1];}else{const d=v.replace(/\D/g,'');if(!d)return null;if(d.length<=2){h=+d;m=0;}else if(d.length===3){h=+d[0];m=+d.slice(1);}else{h=+d.slice(0,2);m=+d.slice(2,4);}}
+  if(!(h>=0&&h<=24&&m>=0&&m<60)||(h===24&&m>0))return null;if(h===24)h=0;return pad(h)+':'+pad(m);};
+const T=(n,l,v,x='')=>'<label class="fld">'+esc(l)+'<input name="'+n+'" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="5" '+(x.includes('placeholder')?'':'placeholder="hhmm" ')+'value="'+esc(v??'')+'" data-time '+x+'></label>';
 function syncTyp(){const s=$('#panel select[name=typ]');if(!s)return;const w=s.value==='arbeit';const g=$('#tfields');if(g)g.style.display=w?'':'none';$('#panel').querySelectorAll('#tfields input[name=von],#tfields input[name=bis]').forEach(i=>i.required=w);}
 function nextSlot(d){const ends=S.ent.filter(x=>x.datum===d&&(!x.typ||x.typ==='arbeit')).map(x=>x.bis).sort();const v=ends.length?ends[ends.length-1]:'17:00';const m=Math.min(toMin(v)+60,1439);return {von:v,bis:pad(Math.floor(m/60))+':'+pad(m%60)};}
 function entForm(e,afterStop,day){
   const neu=!e;if(!e){const d=day||today(),sl=nextSlot(d);e={id:newId(),datum:d,von:sl.von,bis:sl.bis,pause:0,notiz:''};}
   open(neu?(S.ent.some(x=>x.datum===e.datum)?'Weiterer Eintrag am '+fmtDay(e.datum):'Überstunden nachtragen'):afterStop?'Was hast du gemacht?':'Eintrag bearbeiten',
    F('datum','Datum',e.datum,'date','required')+
-   '<div class="three">'+F('von','Von',e.von,'time','required')+F('bis','Bis',e.bis,'time','required')+F('pause','Pause (min)',e.pause||0,'number','min="0" step="5" inputmode="numeric"')+'</div><div class="note">Liegt „Bis“ vor „Von“, zählt der Eintrag über Mitternacht.</div>'+
+   '<div class="three">'+T('von','Von',e.von,'required')+T('bis','Bis',e.bis,'required')+F('pause','Pause (min)',e.pause||0,'number','min="0" step="5" inputmode="numeric"')+'</div><div class="note">Liegt „Bis“ vor „Von“, zählt der Eintrag über Mitternacht.</div>'+
    '<label class="fld">Was hast du gemacht?<textarea name="notiz" rows="5" placeholder="z. B. Werkzeug WZ-0425 fertig montiert, Bemusterung an Presse 3">'+esc(e.notiz||'')+'</textarea></label><div class="note">Tipp: Tippe auf der Tastatur auf das Mikrofon und sprich, dann schreibt das iPhone den Text für dich.</div>',
-   async d=>{const o={id:e.id,datum:d.datum,typ:'arbeit',von:d.von,bis:d.bis,pause:+d.pause||0,notiz:d.notiz};
+   async d=>{const v=normT(d.von),b=normT(d.bis);if(!v||!b){toast('Bitte Zeiten als hhmm eingeben, z. B. 1730.');return false;}
+     const o={id:e.id,datum:d.datum,typ:'arbeit',von:v,bis:b,pause:+d.pause||0,notiz:d.notiz};
      if(dur(o)<=0){toast('Die Dauer ist 0. Bitte Zeiten prüfen.');return false;}
      await saveEnt(o);toast(neu?'Eintrag gespeichert':'Eintrag aktualisiert');},
    neu?null:async()=>{await delEnt(e.id);toast('Eintrag gelöscht');});
@@ -288,8 +299,8 @@ function setForm(){
 }
 function startForm(){
   const l=S.set.laufend;
-  open('Startzeit ändern',F('datum','Datum',l.datum,'date','required')+F('von','Gestartet um',l.von,'time','required'),
-   async d=>{const ts=new Date(d.datum+'T'+d.von+':00');if(ts>new Date()){toast('Startzeit liegt in der Zukunft.');return false;}
+  open('Startzeit ändern',F('datum','Datum',l.datum,'date','required')+T('von','Gestartet um',l.von,'required'),
+   async d=>{d.von=normT(d.von);if(!d.von){toast('Bitte Zeit als hhmm eingeben, z. B. 0715.');return false;}const ts=new Date(d.datum+'T'+d.von+':00');if(ts>new Date()){toast('Startzeit liegt in der Zukunft.');return false;}
      await saveSet({laufend:{datum:d.datum,von:d.von,ts:ts.toISOString()}});});
 }
 
@@ -408,12 +419,11 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='bToggle')return toggle();
   if(b.id==='bStartEdit')return startForm();
-  if(b.id==='bAdd')return entForm();
+  if(b.id==='bAdd'){S.mOff=0;S.selDay=today();render();const f=$('#newForm input[name=von]');if(f){f.scrollIntoView({block:'center'});f.focus();}return;}
   if(b.dataset.addday)return entForm(null,false,b.dataset.addday);
   if(b.id==='bSet')return setForm();
-  if(b.dataset.delq){
-    if(!b.classList.contains('armed')){document.querySelectorAll('.del.armed').forEach(x=>{x.classList.remove('armed');x.textContent='';});b.classList.add('armed');b.textContent='Löschen?';clearTimeout(b._t);b._t=setTimeout(()=>render(),4000);return;}
-    await delEnt(b.dataset.delq);toast('Buchung gelöscht');return;}
+  if(b.dataset.delq){const gone=S.ent.find(x=>x.id===b.dataset.delq);if(!gone)return;
+    await delEnt(gone.id);undoToast('Eintrag '+gone.von+'–'+gone.bis+' gelöscht',async()=>{await saveEnt(gone);toast('Wiederhergestellt');});return;}
   if(b.dataset.edit)return entForm(S.ent.find(x=>x.id===b.dataset.edit));
   if(b.dataset.w!==undefined){S.wOff=b.dataset.w==='0'?0:S.wOff+(+b.dataset.w);render();return;}
   if(b.dataset.m!==undefined){S.mOff+=+b.dataset.m;S.selDay=null;render();return;}
@@ -439,10 +449,14 @@ document.addEventListener('click',async e=>{
 $('#ov').addEventListener('click',close);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#panel').classList.contains('open'))close();});
 document.addEventListener('change',e=>{if(e.target.name==='typ')syncTyp();});
-document.addEventListener('input',e=>{const f=e.target.closest('.ef');if(!f)return;const d=Object.fromEntries(new FormData(f).entries());const el=f.querySelector('[data-dur]');if(el)el.textContent=hm(dur({von:d.von,bis:d.bis,pause:d.pause}))+' h';});
+document.addEventListener('input',e=>{const f=e.target.closest('.ef');if(!f)return;const d=Object.fromEntries(new FormData(f).entries());const el=f.querySelector('[data-dur]');const v=normT(d.von),b=normT(d.bis);if(el)el.textContent=v&&b?hm(dur({von:v,bis:b,pause:d.pause}))+' h':'–';});
+document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('[data-time]')){const n=normT(e.target.value);if(n)e.target.value=n;}});
 document.addEventListener('submit',async e=>{
-  if(e.target.classList.contains('ef')){e.preventDefault();const id=e.target.dataset.id,old=S.ent.find(x=>x.id===id);if(!old)return;
-    const d=Object.fromEntries(new FormData(e.target).entries());const o={...old,von:d.von,bis:d.bis,pause:+d.pause||0,notiz:d.notiz};
+  if(e.target.classList.contains('ef')){e.preventDefault();const d=Object.fromEntries(new FormData(e.target).entries());
+    const v=normT(d.von||(e.target.dataset.new?e.target.querySelector('[name=von]').placeholder:'')),bz=normT(d.bis);if(!v||!bz){toast('Bitte Von und Bis als hhmm eingeben, z. B. 1730.');return;}
+    const isNew=!!e.target.dataset.new,old=isNew?{id:newId(),datum:e.target.dataset.new,typ:'arbeit'}:S.ent.find(x=>x.id===e.target.dataset.id);if(!old)return;
+    const o={...old,von:v,bis:bz,pause:+d.pause||0,notiz:d.notiz};
+    if(isNew){if(dur(o)<=0){toast('Die Dauer ist 0. Bitte Zeiten prüfen.');return;}await saveEnt(o);toast('Eintrag hinzugefügt');return;}
     if(dur(o)<=0){toast('Die Dauer ist 0. Bitte Zeiten prüfen.');return;}await saveEnt(o);toast('Gespeichert');return;}
   if(e.target.id!=='pf')return;e.preventDefault();
   const d=Object.fromEntries(new FormData(e.target).entries());if(pSub){const r=await pSub(d);if(r!==false)close();}});
@@ -499,13 +513,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){L.hiddenAt
 function local(why){
   S.mode='local';
   try{const d=JSON.parse(localStorage.getItem('ueberstunden-v1')||'null');if(d){S.set={...DEF,...d.set};S.ent=d.ent||[];}}catch(e){}
-  $('#hsub').textContent='Gespeichert auf diesem Gerät';
+  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 9';
   if(why)$('#banner').innerHTML='<div class="note" style="margin-bottom:14px">'+esc(why)+'</div>';
   render();
 }
 local();
 lockShow(getPin()?'unlock':'set1');
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
+let reloaded=false;if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;if($('#lock').hidden===false||!document.querySelector('.ef input:focus'))location.reload();});
 }
 </script>
 </body>
