@@ -103,7 +103,7 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 @media(max-width:600px){.wrap .btn.pri#bMail,.wrap #bWeekPdf,.wrap #bPdf,.wrap #bCsv{flex:1 1 100%}}
 .erow{display:flex;align-items:center;gap:6px}.erow .ent{flex:1}
 .del{flex:none;min-width:44px;height:44px;border-radius:10px;border:1px solid transparent;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px}
-.del:hover{color:var(--neg);border-color:var(--line)}
+.del:hover{color:var(--neg);border-color:var(--line)}.del.edit:hover{color:var(--gt)}
 .del.armed{color:#fff;background:#B4361B;padding:0 12px}
 </style>
 </head>
@@ -233,7 +233,7 @@ function render(){
   const ds=[...new Set(es.map(e=>e.datum))].sort().reverse();
   $('#list').innerHTML=ds.length?ds.map(d=>'<div class="day"><div class="dayh"><b style="flex:1">'+esc(fmtDay(d))+'</b><b class="num pos">'+hm(es.filter(e=>e.datum===d).reduce((a,e)=>a+dur(e),0))+' h</b></div>'+
     es.filter(e=>e.datum===d).sort((a,b)=>String(a.von).localeCompare(b.von)).map(e=>'<div class="erow"><button class="ent" data-edit="'+esc(e.id)+'">'+
-      '<span style="font-variant-numeric:tabular-nums;font-weight:600">'+esc(e.von)+'–'+esc(e.bis)+'</span><span style="flex:1" class="sub">'+(+e.pause?'Pause '+esc(e.pause)+' min':'')+'</span><span class="num">'+hm(dur(e))+'</span></button><button class="del" data-delq="'+esc(e.id)+'" aria-label="Buchung löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>'+(e.notiz?'<div style="padding:0 10px 8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">'+esc(e.notiz)+'</div>':'')).join('')+'<button class="lnk" data-addday="'+esc(d)+'" style="padding-left:10px">+ Weiterer Eintrag an diesem Tag</button></div>').join('')
+      '<span style="font-variant-numeric:tabular-nums;font-weight:600">'+esc(e.von)+'–'+esc(e.bis)+'</span><span style="flex:1" class="sub">'+(+e.pause?'Pause '+esc(e.pause)+' min':'')+'</span><span class="num">'+hm(dur(e))+'</span></button><button class="del edit" data-edit="'+esc(e.id)+'" aria-label="Buchung bearbeiten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button><button class="del" data-delq="'+esc(e.id)+'" aria-label="Buchung löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>'+(e.notiz?'<button data-edit="'+esc(e.id)+'" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0 10px 8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">'+esc(e.notiz)+'</button>':'')).join('')+'<button class="lnk" data-addday="'+esc(d)+'" style="padding-left:10px">+ Weiterer Eintrag an diesem Tag</button></div>').join('')
     :'<div class="empty">Keine Einträge in diesem Monat. Starte die Uhr oder trage Zeiten mit „+ Eintrag“ nach.</div>';
 }
 
