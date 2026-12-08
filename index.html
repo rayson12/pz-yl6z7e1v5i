@@ -116,6 +116,7 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .ef.newf{border:2px dashed light-dark(#C5DC8E,#4E6128)}
 .ef{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sent{display:block;font-size:12px;font-weight:600;color:var(--gt)}
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:300px;overflow:auto}
 .mchk{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);font-size:15px;min-height:44px}
 .mchk input{width:20px;height:20px;accent-color:#9AC33F;flex:none}.mchk span{flex:1}.mchk b{font-variant-numeric:tabular-nums;color:var(--gt)}
@@ -147,13 +148,13 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
  <div class="bar"><h2 style="flex:1" id="mTitle">Kalender</h2><button class="btn" data-m="-1" aria-label="Vorheriger Monat">‹</button><button class="btn" data-m="1" aria-label="Nächster Monat">›</button><button class="btn pri" id="bAdd">+ Eintrag</button></div>
  <div class="cal" id="cal"></div>
  <div id="list"></div>
- <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bPdf">PDF exportieren</button><button class="btn" id="bCsv">Monat als CSV kopieren</button></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bPdf">PDF exportieren / melden</button><button class="btn" id="bCsv">Monat als CSV kopieren</button></div>
 </section>
 
 <section class="card pad sec" aria-label="Woche">
  <div class="bar"><h2 style="flex:1" id="wTitle">Diese Woche</h2><button class="btn" data-w="-1" aria-label="Vorherige Woche">‹</button><button class="btn" data-w="0">Heute</button><button class="btn" data-w="1" aria-label="Nächste Woche">›</button></div>
  <div id="week"></div>
- <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bMail">Woche per E-Mail melden</button><button class="btn" id="bWeekPdf">Woche als PDF teilen</button></div>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bMail">Überstunden per E-Mail melden</button><button class="btn" id="bWeekPdf">Als PDF teilen</button></div>
  </section>
 
 
@@ -238,7 +239,7 @@ function render(){
   const t=today(),ws=addD(monday(t),S.wOff*7);
   const days=Array.from({length:7},(_,i)=>addD(ws,i));
   const wsum=days.reduce((a,d)=>a+istOf(d),0);
-  $('#wTitle').textContent=(S.wOff===0?'Diese Woche':'Woche')+' · KW '+kw(ws)+' · '+hm(wsum)+' h';
+  $('#wTitle').textContent=(S.wOff===0?'Diese Woche':'Woche')+' · KW '+kw(ws)+' · '+hm(wsum)+' h'+(sentOn('w',ws)?' · ✓ gemeldet':'');
   const maxV=Math.max(60,...days.map(istOf));
   $('#week').innerHTML=days.map(d=>{const ist=istOf(d);
     return '<div class="wk" style="grid-template-columns:52px minmax(0,1fr) 64px"><span style="font-size:14px'+(d===t?';font-weight:700':'')+'">'+esc(parse(d).toLocaleDateString('de-CH',{weekday:'short'}))+' '+parse(d).getDate()+'.</span>'+
@@ -390,45 +391,71 @@ function exportMail(grp,proj,lang){
     const blocks=grp.keys.map(k=>{const ks=es.filter(e=>gkey(grp.type,e.datum)===k);if(!ks.length)return lab(k)+'\n'+(L==='fr'?'Aucune heure supplémentaire':'Keine Überstunden');
       return lab(k)+'\n'+ks.map(e=>'- '+parse(e.datum).toLocaleDateString(loc,{weekday:'short',day:'2-digit',month:'2-digit'})+', '+e.von+'–'+e.bis+(+e.pause?' ('+(L==='fr'?'pause ':'Pause ')+e.pause+' min)':'')+': '+hm(dur(e))+' h'+(e.notiz?' – '+String(e.notiz).replace(/\s+/g,' ').trim():'')).join('\n')+'\nTotal: '+hm(ks.reduce((a,e)=>a+dur(e),0))+' h';}).join('\n\n');
     const nm=S.set.mailName||'Laurence',st=new Date().toLocaleDateString('de-CH');
-    if(L==='fr')return 'Bonjour '+nm+',\n\nVoici mes heures supplémentaires pour '+zr+(proj?' (projet '+proj+')':'')+'. Le PDF est en pièce jointe.\n\n'+blocks+'\n\n'+(grp.keys.length>1?'Total : '+hm(sum)+' h\n':'')+'Total des heures supplémentaires au '+st+' : '+hm(total())+' h\n\nMeilleures salutations\n'+(S.set.name||'Ray');
-    return 'Hallo '+nm+'\n\nhier meine Überstunden für '+zr+(proj?' im Projekt '+proj:'')+'. Das PDF ist angehängt.\n\n'+blocks+'\n\n'+(grp.keys.length>1?'Total: '+hm(sum)+' h\n':'')+'Überstunden total, Stand '+st+': '+hm(total())+' h\n\nLiebe Grüsse\n'+(S.set.name||'Ray');
+    if(L==='fr')return 'Bonjour '+nm+',\n\nVoici mes heures supplémentaires pour '+zr+(proj?' (projet '+proj+')':'')+'. Le PDF est en pièce jointe.\n\n'+blocks+'\n\n'+(grp.keys.length>1?'Total : '+hm(sum)+' h\n':'')+'Total des heures supplémentaires au '+st+' : '+hm(total())+' h';
+    return 'Hallo '+nm+'\n\nhier meine Überstunden für '+zr+(proj?' im Projekt '+proj:'')+'. Das PDF ist angehängt.\n\n'+blocks+'\n\n'+(grp.keys.length>1?'Total: '+hm(sum)+' h\n':'')+'Überstunden total, Stand '+st+': '+hm(total())+' h';
   };
   if(lang==='de')return one('de');if(lang==='fr')return one('fr');
-  return one('de')+'\n\n——————————\nVersion française\n——————————\n\n'+one('fr');
+  return one('fr')+'\n\n——————————\nDeutsche Version\n——————————\n\n'+one('de');
 }
-function pdfForm(mode){
-  mode=mode||S.expMode||'m';S.expMode=mode;
+const sentKey=(t,k)=>t+':'+k;
+const sentOn=(t,k)=>(S.set.sent||{})[sentKey(t,k)];
+function subjFor(grp){
+  const ws=grp.type==='w',ks=grp.keys,lst=ks.map(k=>ws?String(kw(k)):parse(k+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'})).join(', ');
+  const lstF=ks.map(k=>ws?String(kw(k)):parse(k+'-01').toLocaleDateString('fr-CH',{month:'long',year:'numeric'})).join(', ');
+  const lang=S.set.mailLang||'de+fr';
+  const fr='Heures supplémentaires '+(ws?(ks.length>1?'semaines ':'semaine ')+lstF:lstF),de='Überstunden '+(ws?'KW '+lst:lst);
+  return (S.set.projekt?S.set.projekt+': ':'')+(lang==='fr'?fr:lang==='de'?de:fr+' / '+de);
+}
+function pdfForm(mode,opt){
+  opt=opt||{};mode=mode||S.expMode||'w';S.expMode=mode;
+  const via=opt.via||S.via||'pdf';
   const n=new Date(),t=today();
   const h=(tp,k)=>S.ent.filter(e=>gkey(tp,e.datum)===k).reduce((a,e)=>a+dur(e),0);
   let keys=[],cur;
   if(mode==='m'){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+S.mOff);cur=iso(d).slice(0,7);for(let i=-17;i<=0;i++){const x=new Date(n.getFullYear(),n.getMonth()+i,1);keys.push(iso(x).slice(0,7));}}
   else{cur=addD(monday(t),S.wOff*7);for(let i=-25;i<=0;i++)keys.push(addD(monday(t),i*7));}
   const shown=keys.filter(k=>h(mode,k)>0||k===cur).reverse();
-  open('PDF exportieren','<div class="seg2"><button type="button" class="btn'+(mode==='w'?' pri':'')+'" data-expmode="w">Kalenderwochen</button><button type="button" class="btn'+(mode==='m'?' pri':'')+'" data-expmode="m">Monate</button></div>'+
-   '<div class="fld">'+(mode==='w'?'Kalenderwochen':'Monate')+' auswählen<div class="mgrid">'+shown.map(k=>'<label class="mchk"><input type="checkbox" name="k_'+k+'"'+(k===cur?' checked':'')+'><span>'+esc(glabel(mode,k))+'</span><b>'+(h(mode,k)?hm(h(mode,k))+' h':'–')+'</b></label>').join('')+'</div></div>'+
+  let pre=shown.filter(k=>h(mode,k)>0&&!sentOn(mode,k));if(!pre.length)pre=[cur];
+  open('Überstunden melden','<div class="seg2"><button type="button" class="btn'+(mode==='w'?' pri':'')+'" data-expmode="w">Kalenderwochen</button><button type="button" class="btn'+(mode==='m'?' pri':'')+'" data-expmode="m">Monate</button></div>'+
+   '<div class="fld">'+(mode==='w'?'Kalenderwochen':'Monate')+' markieren<div class="mgrid">'+shown.map(k=>{const so=sentOn(mode,k);return '<label class="mchk"><input type="checkbox" name="k_'+k+'"'+(pre.includes(k)?' checked':'')+'><span>'+esc(glabel(mode,k))+(so?'<small class="sent">gemeldet am '+esc(dm(so))+'</small>':'')+'</span><b>'+(h(mode,k)?hm(h(mode,k))+' h':'–')+'</b></label>';}).join('')+'</div></div>'+
+   '<div class="note" id="selInfo"></div>'+
+   '<label class="fld">Versand<select name="via"><option value="pdf"'+(via==='pdf'?' selected':'')+'>PDF mit E-Mail-Text (Teilen-Menü → Mail)</option><option value="text"'+(via==='text'?' selected':'')+'>Nur E-Mail-Text direkt an '+esc(S.set.mailName||'Laurence')+'</option><option value="file"'+(via==='file'?' selected':'')+'>Nur PDF, ohne Text</option></select></label>'+
+   '<label class="fld">Sprache der E-Mail<select name="lang"><option value="de+fr"'+((S.set.mailLang||'de+fr')==='de+fr'?' selected':'')+'>Französisch und Deutsch</option><option value="fr"'+(S.set.mailLang==='fr'?' selected':'')+'>Nur Französisch</option><option value="de"'+(S.set.mailLang==='de'?' selected':'')+'>Nur Deutsch</option></select></label>'+
    '<div class="two">'+F('name','Name',S.set.name||'Ray','text','autocomplete="name"')+F('projekt','Projekt',S.set.projekt??'Stets','text')+'</div>'+
-   '<label class="mchk" style="border:0;padding:0"><input type="checkbox" name="withText" checked><span>E-Mail-Text für '+esc(S.set.mailName||'Laurence')+' mitschicken</span></label>'+
-   '<label class="fld">Sprache der E-Mail<select name="lang"><option value="de+fr"'+((S.set.mailLang||'de+fr')==='de+fr'?' selected':'')+'>Deutsch und Französisch</option><option value="de"'+(S.set.mailLang==='de'?' selected':'')+'>Nur Deutsch</option><option value="fr"'+(S.set.mailLang==='fr'?' selected':'')+'>Nur Französisch</option></select></label>'+
-   '<div class="note">Die E-Mail listet jeden Eintrag der gewählten '+(mode==='w'?'Wochen':'Monate')+' mit Datum, Zeit, Stunden und was du gemacht hast. Im Teilen-Menü „Mail“ wählen: Das PDF ist angehängt und der Text steht schon drin.</div>',
+   '<label class="mchk" style="border:0;padding:0"><input type="checkbox" name="mark" checked><span>Nach dem Senden als gemeldet markieren</span></label>',
    async v=>{
      const ks=Object.keys(v).filter(k=>k.startsWith('k_')).map(k=>k.slice(2)).sort();
-     if(!ks.length){toast('Bitte mindestens '+(mode==='w'?'eine Woche':'einen Monat')+' auswählen.');return false;}
-     if((v.name||'')!==(S.set.name||'')||(v.projekt||'')!==(S.set.projekt||''))saveSet({name:v.name||'',projekt:v.projekt||''});
-     const grp={type:mode,keys:ks};
-     const a0=mode==='w'?ks[0]:ks[0]+'-01',b0=mode==='w'?addD(ks[ks.length-1],6):lastDay(ks[ks.length-1]);
-     const label=mode==='w'?'KW '+ks.map(k=>kw(k)).join(', '):(ks.length===1?glabel('m',ks[0]):parse(ks[0]+'-01').toLocaleDateString('de-CH',{month:'short'})+' – '+glabel('m',ks[ks.length-1]));
-     let bytes;try{bytes=buildPdf(a0,b0,label,v.name,v.projekt,grp);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
-     const fn='Ueberstunden_'+(mode==='w'?'KW'+kw(ks[0])+(ks.length>1?'-KW'+kw(ks[ks.length-1]):'')+'_'+ks[0].slice(0,4):(ks.length===1?ks[0]:ks[0]+'_bis_'+ks[ks.length-1]))+(v.name?'_'+v.name.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g,'_'):'')+'.pdf';
-     if(v.lang!==S.set.mailLang)saveSet({mailLang:v.lang});
-     await saveFile(fn,bytes,'application/pdf',v.withText?exportMail(grp,v.projekt,v.lang):'');
-   },null,'PDF erstellen');
+     if(!ks.length){toast('Bitte mindestens '+(mode==='w'?'eine Woche':'einen Monat')+' markieren.');return false;}
+     const patch={};if((v.name||'')!==(S.set.name||''))patch.name=v.name||'';if((v.projekt||'')!==(S.set.projekt||''))patch.projekt=v.projekt||'';if(v.lang!==S.set.mailLang)patch.mailLang=v.lang;
+     if(Object.keys(patch).length){Object.assign(S.set,patch);await saveSet(patch);}
+     S.via=v.via;
+     const grp={type:mode,keys:ks};let ok=false;
+     if(v.via==='text'){
+       if(!S.set.mail){toast('Bitte zuerst in den Einstellungen die E-Mail-Adresse eintragen.');return false;}
+       const body=exportMail(grp,v.projekt,v.lang).replace(' Le PDF est en pièce jointe.','').replace(' Das PDF ist angehängt.','');
+       location.href='mailto:'+encodeURIComponent(S.set.mail)+'?subject='+encodeURIComponent(subjFor(grp))+'&body='+encodeURIComponent(body);ok=true;
+     }else{
+       const a0=mode==='w'?ks[0]:ks[0]+'-01',b0=mode==='w'?addD(ks[ks.length-1],6):lastDay(ks[ks.length-1]);
+       const label=mode==='w'?'KW '+ks.map(k=>kw(k)).join(', '):(ks.length===1?glabel('m',ks[0]):parse(ks[0]+'-01').toLocaleDateString('de-CH',{month:'short'})+' – '+glabel('m',ks[ks.length-1]));
+       let bytes;try{bytes=buildPdf(a0,b0,label,v.name,v.projekt,grp);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
+       const fn='Ueberstunden_'+(mode==='w'?'KW'+ks.map(k=>kw(k)).join('-')+'_'+ks[0].slice(0,4):ks.join('_'))+(v.name?'_'+v.name.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g,'_'):'')+'.pdf';
+       ok=await saveFile(fn,bytes,'application/pdf',v.via==='pdf'?exportMail(grp,v.projekt,v.lang):'');
+     }
+     if(ok&&v.mark){const sent={...(S.set.sent||{})};ks.forEach(k=>sent[sentKey(mode,k)]=today());await saveSet({sent});toast(ks.length+(mode==='w'?(ks.length>1?' Wochen':' Woche'):(ks.length>1?' Monate':' Monat'))+' als gemeldet markiert');}
+     if(!ok)return false;
+   },null,'Weiter');
+  updSel();
 }
+function updSel(){const f=$('#pf');const el=$('#selInfo');if(!f||!el)return;const mode=S.expMode;
+  const ks=[...f.querySelectorAll('input[name^="k_"]:checked')].map(i=>i.name.slice(2)).sort();
+  const hrs=S.ent.filter(e=>ks.includes(gkey(mode,e.datum))).reduce((a,e)=>a+dur(e),0);
+  el.textContent=ks.length?'Markiert: '+(mode==='w'?'KW '+ks.map(k=>kw(k)).join(', '):ks.map(k=>parse(k+'-01').toLocaleDateString('de-CH',{month:'short',year:'numeric'})).join(', '))+' · '+hm(hrs)+' h. Betreff: '+subjFor({type:mode,keys:ks}):'Nichts markiert.';}
 
 async function saveFile(fn,data,type,text){
   const file=new File([data],fn,{type});
-  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share(text?{files:[file],title:fn,text}:{files:[file],title:fn}); return; } }
-  catch(e){ if(e&&e.name==='AbortError')return; }
-  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei gespeichert');
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share(text?{files:[file],title:fn,text}:{files:[file],title:fn}); return true; } }
+  catch(e){ if(e&&e.name==='AbortError')return false; }
+  const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei gespeichert');return true;
 }
 function weekRange(){const ws=addD(monday(today()),S.wOff*7);return [ws,addD(ws,6)];}
 function weekMail(){
@@ -468,10 +495,9 @@ document.addEventListener('click',async e=>{
   if(b.dataset.close!==undefined)return close();
   if(b.dataset.del!==undefined){if(!armed){armed=true;b.textContent='Wirklich löschen?';return;}await pDel();close();return;}
   if(b.id==='bPdf')return pdfForm();
-  if(b.dataset.expmode)return pdfForm(b.dataset.expmode);
-  if(b.id==='bMail'){const m=weekMail();if(!m.to){toast('Bitte zuerst in den Einstellungen die E-Mail-Adresse eintragen.');return setForm();}
-    location.href='mailto:'+encodeURIComponent(m.to)+'?subject='+encodeURIComponent(m.subj)+'&body='+encodeURIComponent(m.body);return;}
-  if(b.id==='bWeekPdf'){const [a,z]=weekRange();const bytes=buildPdf(a,z,'KW '+kw(a),S.set.name,S.set.projekt);return saveFile('Ueberstunden_KW'+kw(a)+'_'+a.slice(0,4)+'.pdf',bytes,'application/pdf');}
+  if(b.dataset.expmode)return pdfForm(b.dataset.expmode,{via:($('#pf select[name=via]')||{}).value});
+  if(b.id==='bMail')return pdfForm('w',{via:'text'});
+  if(b.id==='bWeekPdf')return pdfForm('w',{via:'pdf'});
   if(b.id==='bBackup'){return saveFile('Projektzeit-Sicherung_'+today()+'.json',JSON.stringify({set:{...S.set},ent:S.ent},null,1),'application/json');}
   if(b.id==='bRestore'){$('#fRestore').click();return;}
   if(b.id==='bPinChange'){close();return lockShow('verify');}
@@ -486,7 +512,7 @@ document.addEventListener('click',async e=>{
 });
 $('#ov').addEventListener('click',close);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#panel').classList.contains('open'))close();});
-document.addEventListener('change',e=>{if(e.target.name==='typ')syncTyp();});
+document.addEventListener('change',e=>{if(e.target.name==='typ')syncTyp();if(e.target.closest&&e.target.closest('#pf')&&(e.target.name.startsWith('k_')||e.target.name==='lang')){if(e.target.name==='lang')S.set.mailLang=e.target.value;updSel();}});
 document.addEventListener('input',e=>{const f=e.target.closest('.ef');if(!f)return;const d=Object.fromEntries(new FormData(f).entries());const el=f.querySelector('[data-dur]');const v=normT(d.von),b=normT(d.bis);if(el)el.textContent=v&&b?hm(dur({von:v,bis:b,pause:d.pause}))+' h':'–';});
 document.addEventListener('focusout',e=>{if(e.target.matches&&e.target.matches('[data-time]')){const n=normT(e.target.value);if(n)e.target.value=n;}});
 document.addEventListener('submit',async e=>{
@@ -551,7 +577,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){L.hiddenAt
 function local(why){
   S.mode='local';
   try{const d=JSON.parse(localStorage.getItem('ueberstunden-v1')||'null');if(d){S.set={...DEF,...d.set};S.ent=d.ent||[];}}catch(e){}
-  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 11';
+  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 12';
   if(why)$('#banner').innerHTML='<div class="note" style="margin-bottom:14px">'+esc(why)+'</div>';
   render();
 }
