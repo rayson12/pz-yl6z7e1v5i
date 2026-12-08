@@ -115,6 +115,9 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .cday.sel{outline:3px solid var(--g);outline-offset:-1px}
 .ef.newf{border:2px dashed light-dark(#C5DC8E,#4E6128)}
 .ef{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:300px;overflow:auto}
+.mchk{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);font-size:15px;min-height:44px}
+.mchk input{width:20px;height:20px;accent-color:#9AC33F;flex:none}.mchk span{flex:1}.mchk b{font-variant-numeric:tabular-nums;color:var(--gt)}
 </style>
 </head>
 <body>
@@ -311,7 +314,7 @@ const CW={' ':278,'.':278,',':278,':':278,'-':333,'+':584,'–':556,'/':278,'(':
 const tw=(t,size,bold)=>Array.from(String(t)).reduce((a,c)=>a+(/[0-9]/.test(c)?556:CW[c]??(/[A-ZÄÖÜ]/.test(c)?667:/[a-zäöüß]/.test(c)?520:556)),0)*size/1000*(bold?1.05:1);
 const wrap=(t,w,size)=>{if(!t)return[];const out=[];let cur='';for(const word of t.split(' ')){const nx=cur?cur+' '+word:word;if(tw(nx,size)<=w)cur=nx;else{if(cur)out.push(cur);cur=tw(word,size)<=w?word:fit(word,w,size);}}if(cur)out.push(cur);return out;};
 const fit=(t,w,size,bold)=>{t=String(t);if(tw(t,size,bold)<=w)return t;while(t.length&&tw(t+'…',size,bold)>w)t=t.slice(0,-1);return t+'…';};
-function buildPdf(a0,b0,label,name,projekt){
+function buildPdf(a0,b0,label,name,projekt,months){
   const W=595,H=842,L=40,R=555,pages=[];let c='';
   const hex=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(' ');
   const rect=(x,y,w,h,f)=>{c+=hex(f)+' rg '+x.toFixed(1)+' '+(H-y-h).toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1)+' re f\n';};
@@ -319,7 +322,7 @@ function buildPdf(a0,b0,label,name,projekt){
   const txt=(x,y,t,o={})=>{const sz=o.size||9,b=o.bold;let s=String(t);if(o.max)s=fit(s,o.max,sz,b);let xx=x;if(o.align==='r')xx=x-tw(s,sz,b);
     c+='BT '+hex(o.color||'#17191C')+' rg /'+(b?'F2':'F1')+' '+sz+' Tf '+xx.toFixed(1)+' '+(H-y).toFixed(1)+' Td ('+enc(s)+') Tj ET\n';};
   const mName=label,last=b0;
-  const es=S.ent.filter(e=>e.datum>=a0&&e.datum<=b0&&(!e.typ||e.typ==='arbeit')).sort((a,b)=>(a.datum+a.von).localeCompare(b.datum+b.von));
+  const es=S.ent.filter(e=>(months?months.includes(e.datum.slice(0,7)):(e.datum>=a0&&e.datum<=b0))&&(!e.typ||e.typ==='arbeit')).sort((a,b)=>(a.datum+a.von).localeCompare(b.datum+b.von));
   const sumM=es.reduce((a,e)=>a+dur(e),0),nDays=new Set(es.map(e=>e.datum)).size;
   const tot=(+S.set.startSaldo||0)+S.ent.filter(e=>e.datum<=last).reduce((a,e)=>a+dur(e),0);
   const X={d:L+6,z:104,p:236,h:290,n:306};
@@ -330,16 +333,18 @@ function buildPdf(a0,b0,label,name,projekt){
   header(true);let y=104;
   txt(L,y,'Name',{size:8,color:'#5A6068'});txt(L,y+14,name||'–',{size:11,bold:1,max:160});
   txt(210,y,'Projekt',{size:8,color:'#5A6068'});txt(210,y+14,projekt||'–',{size:11,bold:1,max:170});
-  txt(395,y,'Zeitraum',{size:8,color:'#5A6068'});txt(395,y+14,dmy(a0)+' – '+dmy(last),{size:11,bold:1});
+  txt(395,y,'Zeitraum',{size:8,color:'#5A6068'});txt(395,y+14,months&&months.length>1?(months.length+' Monate'):dmy(a0)+' – '+dmy(last),{size:11,bold:1});if(months&&months.length>1)txt(395,y+27,months.map(m=>parse(m+'-01').toLocaleDateString('de-CH',{month:'short'})).join(', ')+' '+months[months.length-1].slice(0,4),{size:7.5,color:'#5A6068',max:160});
   y=140;const bw=(R-L-20)/3;
   [['Überstunden '+label,hm(sumM)+' h'],['Tage mit Überstunden',String(nDays)],['Total per '+dmy(last<today()?last:today()),hm(tot)+' h']].forEach((k,i)=>{
     const x=L+i*(bw+10);rect(x,y,bw,52,i===2?'#313131':'#F4F5F6');
     txt(x+10,y+17,k[0],{size:8,color:i===2?'#C9C9C9':'#5A6068'});txt(x+10,y+39,k[1],{size:17,bold:1,color:i===2?'#FFFFFF':i===0?'#4F7210':'#17191C'});});
   y=tHead(208);const RH=16;
   const pushPage=()=>{pages.push(c);c='';header(false);y=tHead(66);};
-  if(!es.length){txt(L+6,y+16,'Keine Überstunden in diesem Monat erfasst.',{size:9,color:'#5A6068'});y+=26;}
-  let prev='';
+  if(!es.length){txt(L+6,y+16,'Keine Überstunden im gewählten Zeitraum erfasst.',{size:9,color:'#5A6068'});y+=26;}
+  let prev='',pm='';const multi=months&&months.length>1;
   es.forEach(e=>{
+    if(multi&&e.datum.slice(0,7)!==pm){pm=e.datum.slice(0,7);if(y+40>780)pushPage();const ms=es.filter(x=>x.datum.startsWith(pm)).reduce((a,x)=>a+dur(x),0);
+      rect(L,y+4,R-L,18,'#E6F1CF');txt(X.d,y+16.5,parse(pm+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'}),{size:9,bold:1});txt(X.h,y+16.5,hm(ms),{size:9,bold:1,align:'r',color:'#4F7210'});y+=24;prev='';}
     const nl=wrap(String(e.notiz||'').replace(/\s+/g,' ').trim(),R-X.n,8),rh=Math.max(RH,6+nl.length*10.5);
     if(y+rh>780){pushPage();prev='';}
     const yy=y+11,nd=e.datum!==prev;prev=e.datum;
@@ -369,24 +374,37 @@ function buildPdf(a0,b0,label,name,projekt){
   out+='trailer\n<< /Size '+(objs.length+1)+' /Root '+cat+' 0 R /Info << /Title ('+enc('Überstunden-Nachweis '+mName)+') /Producer (Projektzeit Stets) >> >>\nstartxref\n'+xr+'\n%%EOF';
   const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u;
 }
+function monthsMail(months,proj){
+  const ln=months.map(m=>parse(m+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'})+': '+hm(S.ent.filter(e=>e.datum.startsWith(m)).reduce((a,e)=>a+dur(e),0))+' h');
+  const sum=S.ent.filter(e=>months.includes(e.datum.slice(0,7))).reduce((a,e)=>a+dur(e),0);
+  const lab=m=>parse(m+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'});
+  const zr=months.length===1?lab(months[0]):lab(months[0])+' bis '+lab(months[months.length-1]);
+  return 'Hallo '+(S.set.mailName||'Laurence')+',\n\nanbei mein Überstunden-Nachweis für '+zr+(proj?' (Projekt '+proj+')':'')+'.\n\n'+(months.length>1?ln.join('\n')+'\n\nTotal: '+hm(sum)+' h':'Total: '+hm(sum)+' h')+'\nÜberstunden total, Stand '+new Date().toLocaleDateString('de-CH')+': '+hm(total())+' h\n\nLiebe Grüsse\n'+(S.set.name||'Ray');
+}
 function pdfForm(){
-  const ms=[];const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+S.mOff);
-  for(let i=-12;i<=1;i++){const x=new Date(d.getFullYear(),d.getMonth()+i,1);ms.push([iso(x).slice(0,7),x.toLocaleDateString('de-CH',{month:'long',year:'numeric'})]);}
-  const cur=iso(d).slice(0,7);
-  open('PDF exportieren','<label class="fld">Monat<select name="monat">'+ms.reverse().map(([v,l])=>'<option value="'+v+'"'+(v===cur?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'+
+  const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+S.mOff);const cur=iso(d).slice(0,7);
+  const ms=[];const n=new Date();for(let i=-17;i<=0;i++){const x=new Date(n.getFullYear(),n.getMonth()+i,1);ms.push(iso(x).slice(0,7));}
+  const h=m=>S.ent.filter(e=>e.datum.startsWith(m)).reduce((a,e)=>a+dur(e),0);
+  const shown=ms.filter(m=>h(m)>0||m===cur||m===iso(n).slice(0,7)).reverse();
+  open('PDF exportieren','<div class="fld">Monate auswählen<div class="mgrid">'+shown.map(m=>'<label class="mchk"><input type="checkbox" name="m_'+m+'"'+(m===cur?' checked':'')+'><span>'+esc(parse(m+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'}))+'</span><b>'+(h(m)?hm(h(m))+' h':'–')+'</b></label>').join('')+'</div></div>'+
    '<div class="two">'+F('name','Name',S.set.name||'Ray','text','autocomplete="name"')+F('projekt','Projekt',S.set.projekt??'Stets','text')+'</div>'+
-   '<div class="note">Das PDF listet alle Überstunden des Monats mit Zeiten, Pausen und Notizen, dazu Monatstotal, Gesamttotal und Felder für Unterschriften.</div>',
+   '<label class="mchk" style="border:0;padding:0"><input type="checkbox" name="withText" checked><span>E-Mail-Text für '+esc(S.set.mailName||'Laurence')+' mitschicken</span></label>'+
+   '<div class="note">Bei mehreren Monaten steht jeder Monat mit Zwischentotal im PDF. Im Teilen-Menü „Mail“ wählen: Das PDF ist angehängt und der Text steht schon in der E-Mail.</div>',
    async v=>{
+     const months=Object.keys(v).filter(k=>k.startsWith('m_')).map(k=>k.slice(2)).sort();
+     if(!months.length){toast('Bitte mindestens einen Monat auswählen.');return false;}
      if((v.name||'')!==(S.set.name||'')||(v.projekt||'')!==(S.set.projekt||''))saveSet({name:v.name||'',projekt:v.projekt||''});
-     let bytes;try{bytes=buildPdf(v.monat+'-01',lastDay(v.monat),parse(v.monat+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'}),v.name,v.projekt);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
-     const fn='Ueberstunden_'+v.monat+(v.name?'_'+v.name.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g,'_'):'')+'.pdf';
-     await saveFile(fn,bytes,'application/pdf');
+     const lab=m=>parse(m+'-01').toLocaleDateString('de-CH',{month:'long',year:'numeric'});
+     const label=months.length===1?lab(months[0]):parse(months[0]+'-01').toLocaleDateString('de-CH',{month:'short'})+' – '+lab(months[months.length-1]);
+     let bytes;try{bytes=buildPdf(months[0]+'-01',lastDay(months[months.length-1]),label,v.name,v.projekt,months);}catch(e){toast('PDF konnte nicht erstellt werden.');return false;}
+     const fn='Ueberstunden_'+(months.length===1?months[0]:months[0]+'_bis_'+months[months.length-1])+(v.name?'_'+v.name.replace(/[^A-Za-z0-9ÄÖÜäöüß-]+/g,'_'):'')+'.pdf';
+     await saveFile(fn,bytes,'application/pdf',v.withText?monthsMail(months,v.projekt):'');
    },null,'PDF erstellen');
 }
 
-async function saveFile(fn,data,type){
+async function saveFile(fn,data,type,text){
   const file=new File([data],fn,{type});
-  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:fn}); return; } }
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share(text?{files:[file],title:fn,text}:{files:[file],title:fn}); return; } }
   catch(e){ if(e&&e.name==='AbortError')return; }
   const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Datei gespeichert');
 }
@@ -513,7 +531,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){L.hiddenAt
 function local(why){
   S.mode='local';
   try{const d=JSON.parse(localStorage.getItem('ueberstunden-v1')||'null');if(d){S.set={...DEF,...d.set};S.ent=d.ent||[];}}catch(e){}
-  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 9';
+  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 10';
   if(why)$('#banner').innerHTML='<div class="note" style="margin-bottom:14px">'+esc(why)+'</div>';
   render();
 }
