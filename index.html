@@ -116,7 +116,8 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .ef.newf{border:2px dashed light-dark(#C5DC8E,#4E6128)}
 .ef{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.sent{display:block;font-size:12px;font-weight:600;color:var(--gt)}
+.sent{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:600;color:var(--gt)}
+.unsent{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;min-height:30px}
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:300px;overflow:auto}
 .mchk{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--ink);font-size:15px;min-height:44px}
 .mchk input{width:20px;height:20px;accent-color:#9AC33F;flex:none}.mchk span{flex:1}.mchk b{font-variant-numeric:tabular-nums;color:var(--gt)}
@@ -417,7 +418,7 @@ function pdfForm(mode,opt){
   const shown=keys.filter(k=>h(mode,k)>0||k===cur).reverse();
   let pre=shown.filter(k=>h(mode,k)>0&&!sentOn(mode,k));if(!pre.length)pre=[cur];
   open('Überstunden melden','<div class="seg2"><button type="button" class="btn'+(mode==='w'?' pri':'')+'" data-expmode="w">Kalenderwochen</button><button type="button" class="btn'+(mode==='m'?' pri':'')+'" data-expmode="m">Monate</button></div>'+
-   '<div class="fld">'+(mode==='w'?'Kalenderwochen':'Monate')+' markieren<div class="mgrid">'+shown.map(k=>{const so=sentOn(mode,k);return '<label class="mchk"><input type="checkbox" name="k_'+k+'"'+(pre.includes(k)?' checked':'')+'><span>'+esc(glabel(mode,k))+(so?'<small class="sent">gemeldet am '+esc(dm(so))+'</small>':'')+'</span><b>'+(h(mode,k)?hm(h(mode,k))+' h':'–')+'</b></label>';}).join('')+'</div></div>'+
+   '<div class="fld">'+(mode==='w'?'Kalenderwochen':'Monate')+' markieren<div class="mgrid">'+shown.map(k=>{const so=sentOn(mode,k);return '<label class="mchk"><input type="checkbox" name="k_'+k+'"'+(pre.includes(k)?' checked':'')+'><span>'+esc(glabel(mode,k))+(so?'<small class="sent">✓ gemeldet am '+esc(dm(so))+' <button type="button" class="unsent" data-unsent="'+mode+'|'+k+'">zurücknehmen</button></small>':'')+'</span><b>'+(h(mode,k)?hm(h(mode,k))+' h':'–')+'</b></label>';}).join('')+'</div></div>'+
    '<div class="note" id="selInfo"></div>'+
    '<label class="fld">Versand<select name="via"><option value="pdf"'+(via==='pdf'?' selected':'')+'>PDF mit E-Mail-Text (Teilen-Menü → Mail)</option><option value="text"'+(via==='text'?' selected':'')+'>Nur E-Mail-Text direkt an '+esc(S.set.mailName||'Laurence')+'</option><option value="file"'+(via==='file'?' selected':'')+'>Nur PDF, ohne Text</option></select></label>'+
    '<label class="fld">Sprache der E-Mail<select name="lang"><option value="de+fr"'+((S.set.mailLang||'de+fr')==='de+fr'?' selected':'')+'>Französisch und Deutsch</option><option value="fr"'+(S.set.mailLang==='fr'?' selected':'')+'>Nur Französisch</option><option value="de"'+(S.set.mailLang==='de'?' selected':'')+'>Nur Deutsch</option></select></label>'+
@@ -495,6 +496,7 @@ document.addEventListener('click',async e=>{
   if(b.dataset.close!==undefined)return close();
   if(b.dataset.del!==undefined){if(!armed){armed=true;b.textContent='Wirklich löschen?';return;}await pDel();close();return;}
   if(b.id==='bPdf')return pdfForm();
+  if(b.dataset.unsent){const [m,k]=b.dataset.unsent.split('|');const sent={...(S.set.sent||{})};delete sent[sentKey(m,k)];await saveSet({sent});toast((m==='w'?'KW '+kw(k):glabel('m',k))+' ist wieder offen');return pdfForm(m,{via:($('#pf select[name=via]')||{}).value});}
   if(b.dataset.expmode)return pdfForm(b.dataset.expmode,{via:($('#pf select[name=via]')||{}).value});
   if(b.id==='bMail')return pdfForm('w',{via:'text'});
   if(b.id==='bWeekPdf')return pdfForm('w',{via:'pdf'});
@@ -577,7 +579,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){L.hiddenAt
 function local(why){
   S.mode='local';
   try{const d=JSON.parse(localStorage.getItem('ueberstunden-v1')||'null');if(d){S.set={...DEF,...d.set};S.ent=d.ent||[];}}catch(e){}
-  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 12';
+  $('#hsub').textContent='Gespeichert auf diesem Gerät · Version 13';
   if(why)$('#banner').innerHTML='<div class="note" style="margin-bottom:14px">'+esc(why)+'</div>';
   render();
 }
