@@ -105,6 +105,14 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 .del{flex:none;min-width:44px;height:44px;border-radius:10px;border:1px solid transparent;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px}
 .del:hover{color:var(--neg);border-color:var(--line)}.del.edit:hover{color:var(--gt)}
 .del.armed{color:#fff;background:#B4361B;padding:0 12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+.ch{font-size:12px;color:var(--mut);text-align:center;padding:2px 0}
+.cday{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:52px;padding:5px 1px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:15px;color:var(--ink)}
+.cday b{font-weight:500}.cday span{font-size:11px;font-weight:700;color:var(--gt);min-height:14px}
+.cday.has{background:light-dark(#EEF5DD,#26301A);border-color:light-dark(#C5DC8E,#4E6128)}
+.cday.out{opacity:.35}.cday.today b{font-weight:800}.cday.today{border-color:var(--ink)}
+.cday.sel{outline:3px solid var(--g);outline-offset:-1px}
+.ef{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -137,6 +145,7 @@ h2{margin:0;font-size:18px;letter-spacing:-.01em}
 
 <section class="card pad sec" aria-label="Einträge">
  <div class="bar"><h2 style="flex:1" id="mTitle">Einträge</h2><button class="btn" data-m="-1" aria-label="Vorheriger Monat">‹</button><button class="btn" data-m="1" aria-label="Nächster Monat">›</button><button class="btn pri" id="bAdd">+ Eintrag</button></div>
+ <div class="cal" id="cal"></div>
  <div id="list"></div>
  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn pri" id="bPdf">PDF exportieren</button><button class="btn" id="bCsv">Monat als CSV kopieren</button></div>
 </section>
@@ -173,7 +182,7 @@ const TYPEN={arbeit:'Arbeit',ferien:'Ferien',krank:'Krank',feiertag:'Feiertag',k
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3000);}
 
 const DEF={startSaldo:0,laufend:null,name:'Ray',projekt:'Stets'};
-const S={set:{...DEF},ent:[],mode:'laden',wOff:0,mOff:0};
+const S={set:{...DEF},ent:[],mode:'laden',wOff:0,mOff:0,selDay:null};
 let sRef=null,eCol=null,dl=null;
 
 /* ---------- Rechnen ---------- */
@@ -227,14 +236,20 @@ function render(){
     '<div class="track" role="img" aria-label="'+esc(hm(ist)+' Stunden')+'"><div class="fill" style="width:'+(ist/maxV*100).toFixed(1)+'%"></div></div>'+
     '<span class="num'+(ist?'':' sub')+'">'+(ist?hm(ist):'–')+'</span></div>';}).join('');
   const md=new Date();md.setDate(1);md.setMonth(md.getMonth()+S.mOff);
-  const mp=iso(md).slice(0,7);
+  const mp=iso(md).slice(0,7),first=mp+'-01',last=lastDay(mp);
+  if(!S.selDay||S.selDay.slice(0,7)!==mp)S.selDay=t.slice(0,7)===mp?t:first;
   const es=S.ent.filter(e=>e.datum.startsWith(mp)&&(!e.typ||e.typ==='arbeit'));
   $('#mTitle').textContent=md.toLocaleDateString('de-CH',{month:'long',year:'numeric'})+' · '+hm(es.reduce((a,e)=>a+dur(e),0))+' h';
-  const ds=[...new Set(es.map(e=>e.datum))].sort().reverse();
-  $('#list').innerHTML=ds.length?ds.map(d=>'<div class="day"><div class="dayh"><b style="flex:1">'+esc(fmtDay(d))+'</b><b class="num pos">'+hm(es.filter(e=>e.datum===d).reduce((a,e)=>a+dur(e),0))+' h</b></div>'+
-    es.filter(e=>e.datum===d).sort((a,b)=>String(a.von).localeCompare(b.von)).map(e=>'<div class="erow"><button class="ent" data-edit="'+esc(e.id)+'">'+
-      '<span style="font-variant-numeric:tabular-nums;font-weight:600">'+esc(e.von)+'–'+esc(e.bis)+'</span><span style="flex:1" class="sub">'+(+e.pause?'Pause '+esc(e.pause)+' min':'')+'</span><span class="num">'+hm(dur(e))+'</span></button><button class="del edit" data-edit="'+esc(e.id)+'" aria-label="Buchung bearbeiten"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></button><button class="del" data-delq="'+esc(e.id)+'" aria-label="Buchung löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>'+(e.notiz?'<button data-edit="'+esc(e.id)+'" style="display:block;width:100%;text-align:left;border:0;background:none;padding:0 10px 8px;white-space:pre-wrap;font-size:14px;color:var(--ink)">'+esc(e.notiz)+'</button>':'')).join('')+'<button class="lnk" data-addday="'+esc(d)+'" style="padding-left:10px">+ Weiterer Eintrag an diesem Tag</button></div>').join('')
-    :'<div class="empty">Keine Einträge in diesem Monat. Starte die Uhr oder trage Zeiten mit „+ Eintrag“ nach.</div>';
+  const cells=[];for(let d=monday(first);d<=addD(monday(last),6);d=addD(d,1))cells.push(d);
+  $('#cal').innerHTML=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>'<span class="ch">'+x+'</span>').join('')+cells.map(d=>{const h=istOf(d),out=d.slice(0,7)!==mp;
+    return '<button class="cday'+(out?' out':'')+(h?' has':'')+(d===t?' today':'')+(d===S.selDay?' sel':'')+'" data-day="'+d+'" aria-label="'+esc(fmtDay(d)+(h?', '+hm(h)+' Stunden':''))+'"'+(d===S.selDay?' aria-pressed="true"':'')+'><b>'+parse(d).getDate()+'</b><span>'+(h?hm(h):'')+'</span></button>';}).join('');
+  const sd=S.selDay,de=S.ent.filter(e=>e.datum===sd&&(!e.typ||e.typ==='arbeit')).sort((a,b)=>String(a.von).localeCompare(b.von));
+  $('#list').innerHTML='<div class="dayh" style="margin:14px 0 4px"><b style="flex:1;font-size:17px">'+esc(parse(sd).toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'}))+'</b><b class="num pos">'+hm(istOf(sd))+' h</b></div>'+
+    (de.length?de.map(e=>'<form class="ef" data-id="'+esc(e.id)+'"><div class="three" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.8fr)">'+F('von','Von',e.von,'time','required')+F('bis','Bis',e.bis,'time','required')+F('pause','Pause min',e.pause||0,'number','min="0" step="5" inputmode="numeric"')+'</div>'+
+      '<label class="fld">Was hast du gemacht?<textarea name="notiz" rows="3">'+esc(e.notiz||'')+'</textarea></label>'+
+      '<div class="erow" style="flex-wrap:wrap"><span class="sub" style="flex:1 1 100%">Dauer <b data-dur style="color:var(--ink)">'+hm(dur(e))+' h</b></span><button type="button" class="lnk" data-edit="'+esc(e.id)+'" style="font-weight:500">Datum ändern</button><span style="flex:1"></span><button class="btn pri" type="submit">Speichern</button><button type="button" class="del" data-delq="'+esc(e.id)+'" aria-label="Eintrag löschen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></form>').join('')
+    :'<div class="empty" style="padding:16px 10px">Keine Einträge an diesem Tag.</div>')+
+    '<button class="btn" data-addday="'+esc(sd)+'" style="width:100%;margin-top:10px">+ Eintrag am '+esc(fmtDay(sd))+'</button>';
 }
 
 /* ---------- Panel ---------- */
@@ -401,7 +416,8 @@ document.addEventListener('click',async e=>{
     await delEnt(b.dataset.delq);toast('Buchung gelöscht');return;}
   if(b.dataset.edit)return entForm(S.ent.find(x=>x.id===b.dataset.edit));
   if(b.dataset.w!==undefined){S.wOff=b.dataset.w==='0'?0:S.wOff+(+b.dataset.w);render();return;}
-  if(b.dataset.m!==undefined){S.mOff+=+b.dataset.m;render();return;}
+  if(b.dataset.m!==undefined){S.mOff+=+b.dataset.m;S.selDay=null;render();return;}
+  if(b.dataset.day){const d=b.dataset.day;const cur=new Date();cur.setDate(1);cur.setMonth(cur.getMonth()+S.mOff);if(d.slice(0,7)!==iso(cur).slice(0,7)){const a=parse(d);const n=new Date();S.mOff=(a.getFullYear()-n.getFullYear())*12+a.getMonth()-n.getMonth();}S.selDay=d;render();return;}
   if(b.dataset.close!==undefined)return close();
   if(b.dataset.del!==undefined){if(!armed){armed=true;b.textContent='Wirklich löschen?';return;}await pDel();close();return;}
   if(b.id==='bPdf')return pdfForm();
@@ -423,7 +439,12 @@ document.addEventListener('click',async e=>{
 $('#ov').addEventListener('click',close);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#panel').classList.contains('open'))close();});
 document.addEventListener('change',e=>{if(e.target.name==='typ')syncTyp();});
-document.addEventListener('submit',async e=>{if(e.target.id!=='pf')return;e.preventDefault();
+document.addEventListener('input',e=>{const f=e.target.closest('.ef');if(!f)return;const d=Object.fromEntries(new FormData(f).entries());const el=f.querySelector('[data-dur]');if(el)el.textContent=hm(dur({von:d.von,bis:d.bis,pause:d.pause}))+' h';});
+document.addEventListener('submit',async e=>{
+  if(e.target.classList.contains('ef')){e.preventDefault();const id=e.target.dataset.id,old=S.ent.find(x=>x.id===id);if(!old)return;
+    const d=Object.fromEntries(new FormData(e.target).entries());const o={...old,von:d.von,bis:d.bis,pause:+d.pause||0,notiz:d.notiz};
+    if(dur(o)<=0){toast('Die Dauer ist 0. Bitte Zeiten prüfen.');return;}await saveEnt(o);toast('Gespeichert');return;}
+  if(e.target.id!=='pf')return;e.preventDefault();
   const d=Object.fromEntries(new FormData(e.target).entries());if(pSub){const r=await pSub(d);if(r!==false)close();}});
 setInterval(()=>{if(S.mode!=='laden')renderTimer();},15000);
 $('#fRestore').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
