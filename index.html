@@ -501,7 +501,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='bMail')return pdfForm('w',{via:'text'});
   if(b.id==='bWeekPdf')return pdfForm('w',{via:'pdf'});
   if(b.id==='bBackup'){return saveFile('Projektzeit-Sicherung_'+today()+'.json',JSON.stringify({set:{...S.set},ent:S.ent},null,1),'application/json');}
-  if(b.id==='bRestore'){$('#fRestore').click();return;}
+  if(b.id==='bRestore'){if(restorePending&&Date.now()-restorePending.t<15000){const d=restorePending.d;restorePending=null;S.set={...DEF,...d.set,laufend:d.set&&d.set.laufend||null};S.ent=d.ent;persist();render();close();toast(d.ent.length+' Einträge geladen');return;}restorePending=null;b.textContent='Sicherung laden';$('#fRestore').click();return;}
   if(b.id==='bPinChange'){close();return lockShow('verify');}
   if(b.id==='bLockNow'){close();return lockShow('unlock');}
   if(b.id==='bCsv'){
@@ -528,7 +528,7 @@ document.addEventListener('submit',async e=>{
   const d=Object.fromEntries(new FormData(e.target).entries());if(pSub){const r=await pSub(d);if(r!==false)close();}});
 setInterval(()=>{if(S.mode!=='laden')renderTimer();},15000);
 $('#fRestore').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.ent))throw 0;S.set={...DEF,...d.set,laufend:d.set&&d.set.laufend||null};S.ent=d.ent;persist();render();close();toast(d.ent.length+' Einträge geladen');}
+  try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.ent))throw 0;restorePending={d,t:Date.now()};const rb=$('#bRestore');if(rb){rb.textContent='Ersetzen: '+d.ent.length+' statt '+S.ent.length+' Einträge';setTimeout(()=>{if(restorePending&&restorePending.d===d){restorePending=null;if(rb.isConnected)rb.textContent='Sicherung laden';}},15000);}toast('Die Sicherung ersetzt alle Daten auf diesem Gerät. Zum Laden nochmals tippen.');}
   catch(x){toast('Diese Datei ist keine gültige Sicherung.');}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.mode!=='laden')render();});
 
@@ -567,7 +567,7 @@ async function lockDigit(k){
 }
 $('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)lockDigit(b.dataset.k);});
 document.addEventListener('keydown',e=>{if($('#lock').hidden)return;if(/^[0-9]$/.test(e.key))lockDigit(e.key);else if(e.key==='Backspace')lockDigit('del');});
-let forgotArmed=0;
+let forgotArmed=0,restorePending=null;
 $('#forgot').addEventListener('click',()=>{
   if(Date.now()-forgotArmed>8000){forgotArmed=Date.now();lockPaint('Ohne PIN geht es nur so: Alle Daten auf diesem Gerät löschen und neu beginnen. Eine Sicherung kannst du danach wieder laden. Zum Löschen nochmals tippen.');$('#forgot').textContent='Alles löschen und neu beginnen';return;}
   try{localStorage.removeItem('ueberstunden-v1');localStorage.removeItem(PK);}catch(e){}

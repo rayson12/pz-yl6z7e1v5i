@@ -34,13 +34,13 @@ Die App nicht per `file://` öffnen. Service Worker und CSP brauchen http(s).
 
 ## Versionierung – wichtig bei jeder Änderung
 
-Aktueller Stand: **Version 13** („gemeldete Wochen/Monate zurücknehmen“, 8.12.2026).
+Aktueller Stand: **Version 14** („Rückfrage vor dem Laden einer Sicherung“, 24.12.2026).
 
 Bei jeder Änderung an einer ausgelieferten Datei:
-1. In `sw.js` den Cache-Namen hochzählen: `const C='projektzeit-v13'` → `'projektzeit-v14'`.
+1. In `sw.js` den Cache-Namen hochzählen: `const C='projektzeit-v14'` → `'projektzeit-v15'`.
    Sonst bekommen installierte Apps die neue Version nicht.
 2. Neue Dateien zusätzlich in `FILES` in `sw.js` eintragen.
-3. Commit-Nachricht im Stil `Version 14: <was sich ändert>`.
+3. Commit-Nachricht im Stil `Version 15: <was sich ändert>`.
 
 ## Daten und Speicherung
 
@@ -60,7 +60,7 @@ Den Schlüssel `ueberstunden-v1` nicht umbenennen. Sonst sind bestehende Daten w
 - Saldo (Überstunden) mit Startsaldo, Wochenübersicht mit Kalenderwoche
 - PDF erstellen und melden, Wochenbericht als PDF teilen, Monat als CSV kopieren
 - Überstunden per E-Mail melden, gemeldete Wochen/Monate markieren und zurücknehmen
-- **Datensicherung**: „Sicherung speichern“ lädt `Projektzeit-Sicherung_<Datum>.json` herunter, „Sicherung laden“ spielt sie zurück (Einstellungen)
+- **Datensicherung**: „Sicherung speichern“ lädt `Projektzeit-Sicherung_<Datum>.json` herunter, „Sicherung laden“ spielt sie nach einer Rückfrage zurück (Einstellungen)
 - PIN-Sperre mit „Jetzt sperren“ und „PIN ändern“. PIN vergessen = alles löschen, danach Sicherung laden
 
 ## Gestaltung
