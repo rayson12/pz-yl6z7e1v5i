@@ -76,3 +76,7 @@ Strenge Content-Security-Policy im `<head>` von `index.html`: nur eigene Quellen
 - In `index.html` gezielt editieren statt die Datei neu zu schreiben, weil sie gross ist.
 - Nach Änderungen lokal im Browser testen, auch in der Handy-Ansicht und im Dunkelmodus.
 - Vor dem Pushen: Cache-Version in `sw.js` erhöht?
+- **Nach jeder Änderung synchronisieren:** Den aktuellen Stand direkt nach iCloud Drive kopieren, Ordner `Dokumente/IT/Claude/Projektzeit Stets`
+  (auf dem Mac: `~/Library/Mobile Documents/com~apple~CloudDocs/Documents/IT/Claude/Projektzeit Stets`).
+  Ohne `.git`-Ordner, nur die Projektdateien, z. B.:
+  `rsync -a --delete --exclude .git ./ ~/Library/Mobile\ Documents/com~apple~CloudDocs/Documents/IT/Claude/Projektzeit\ Stets/`
